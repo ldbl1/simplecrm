@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "reset-password": "node dist/scripts/reset-password.js"
   },
   "dependencies": {
     "@prisma/client": "^6.2.0",

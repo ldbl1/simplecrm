@@ -34,11 +34,22 @@ const PORT = Number(process.env.PORT) || 3005;
 app.use(cors());
 app.use(express.json());
 
-// Endpoints públicos necesarios para pantalla de login y branding
+// Endpoints públicos para login, branding y carga directa de <img> sin cabecera Bearer
 app.use('/api/auth', authRoutes);
-app.get('/api/settings', settingsRoutes);
-app.get('/api/settings/logo', settingsRoutes);
-app.get('/api/companies/:id/logo', companiesRoutes);
+
+app.use('/api/settings', (req, res, next) => {
+  if (req.method === 'GET' && (req.path === '/' || req.path === '/logo')) {
+    return settingsRoutes(req, res, next);
+  }
+  next();
+});
+
+app.use('/api/companies', (req, res, next) => {
+  if (req.method === 'GET' && /^\/[^/]+\/logo$/.test(req.path)) {
+    return companiesRoutes(req, res, next);
+  }
+  next();
+});
 
 // Favicon dinámico
 app.get('/favicon.ico', (_req, res) => {

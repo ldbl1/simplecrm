@@ -3,8 +3,9 @@ import { computeBalancedWeights } from '../../core/ordering';
 
 const DEFAULT_TYPES = [
   { name: 'Por defecto', weight: 0, isDefault: true },
-  { name: 'Principal', weight: 333, isDefault: false },
-  { name: 'Contabilidad', weight: 667, isDefault: false },
+  { name: 'Principal', weight: 250, isDefault: false },
+  { name: 'Facturación', weight: 500, isDefault: false },
+  { name: 'Contabilidad', weight: 750, isDefault: false },
   { name: 'Oficial', weight: 1000, isDefault: false },
 ];
 
@@ -30,6 +31,16 @@ export async function ensureDefaultContactTypes() {
       await prisma.contactType.create({ data: item });
     }
     return;
+  }
+
+  const hasBilling = await prisma.contactType.findUnique({
+    where: { name: 'Facturación' },
+  });
+  if (!hasBilling) {
+    await prisma.contactType.create({
+      data: { name: 'Facturación', weight: 500, isDefault: false },
+    });
+    await rebalanceContactTypes();
   }
 
   const hasDefault = await prisma.contactType.findFirst({
