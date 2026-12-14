@@ -5,9 +5,11 @@ import fs from 'fs';
 import dotenv from 'dotenv';
 import { ensureStorageDirs, BRANDING_DIR } from './core/paths';
 import { ensureDefaultContactTypes } from './modules/contact-types/contact-types.service';
+import { ensureDefaultAddressTypes } from './modules/address-types/address-types.service';
 import settingsRoutes from './modules/settings/settings.routes';
 import clientsRoutes from './modules/clients/clients.routes';
 import contactTypesRoutes from './modules/contact-types/contact-types.routes';
+import addressTypesRoutes from './modules/address-types/address-types.routes';
 
 dotenv.config();
 ensureStorageDirs();
@@ -22,6 +24,7 @@ app.use(express.json());
 app.use('/api/settings', settingsRoutes);
 app.use('/api/clients', clientsRoutes);
 app.use('/api/contact-types', contactTypesRoutes);
+app.use('/api/address-types', addressTypesRoutes);
 
 // Favicon dinámico
 app.get('/favicon.ico', (_req, res) => {
@@ -51,8 +54,8 @@ if (fs.existsSync(publicDir)) {
   });
 }
 
-ensureDefaultContactTypes()
-  .catch((err) => console.error('Error inicializando tipos de contacto:', err))
+Promise.all([ensureDefaultContactTypes(), ensureDefaultAddressTypes()])
+  .catch((err) => console.error('Error inicializando catálogos:', err))
   .finally(() => {
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`simplecrm corriendo en http://localhost:${PORT}`);

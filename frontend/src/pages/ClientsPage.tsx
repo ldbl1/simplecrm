@@ -11,162 +11,29 @@ import {
   Users,
   Contact,
   ExternalLink,
-  ArrowUp,
-  ArrowDown,
   Building2,
 } from 'lucide-react';
 import { useBranding } from '../context/BrandingContext';
 import {
-  PHONE_PREFIXES,
   formatPhoneDisplay,
   buildTelHref,
   buildMapsHref,
   buildMailtoHref,
   formatFullAddress,
 } from '../constants/phonePrefixes';
-import { AddressVerifier } from '../components/AddressVerifier';
-import type { ContactTypeItem, AddressTypeItem } from './SettingsPage';
+import type { ClientItem } from '../types/crm';
 
-export interface ClientContactItem {
-  id: string;
-  clientId: string;
-  contactTypeId: string;
-  contactType: ContactTypeItem;
-  name: string;
-  email: string | null;
-  phonePrefix: string;
-  phone: string | null;
-  weight: number;
-  notes: string | null;
+interface ClientsPageProps {
+  onNavigate: (path: string) => void;
 }
 
-export interface ClientAddressItem {
-  id: string;
-  clientId: string;
-  addressTypeId: string;
-  addressType: AddressTypeItem;
-  label: string | null;
-  street: string;
-  postalCode: string | null;
-  city: string | null;
-  province: string | null;
-  country: string;
-  weight: number;
-  notes: string | null;
-}
-
-export interface ClientItem {
-  id: string;
-  name: string;
-  taxId: string | null;
-  email: string | null;
-  phonePrefix: string;
-  phone: string | null;
-  notes: string | null;
-  createdAt: string;
-  contacts: ClientContactItem[];
-  addresses: ClientAddressItem[];
-  _count?: {
-    invoices: number;
-    contacts: number;
-    addresses: number;
-  };
-}
-
-interface ClientFormState {
-  name: string;
-  taxId: string;
-  email: string;
-  phonePrefix: string;
-  phone: string;
-  street: string;
-  postalCode: string;
-  city: string;
-  province: string;
-  country: string;
-  notes: string;
-}
-
-const emptyClientForm: ClientFormState = {
-  name: '',
-  taxId: '',
-  email: '',
-  phonePrefix: '+34',
-  phone: '',
-  street: '',
-  postalCode: '',
-  city: '',
-  province: '',
-  country: 'España',
-  notes: '',
-};
-
-interface ContactFormState {
-  contactTypeId: string;
-  name: string;
-  email: string;
-  phonePrefix: string;
-  phone: string;
-  notes: string;
-}
-
-interface AddressFormState {
-  addressTypeId: string;
-  label: string;
-  street: string;
-  postalCode: string;
-  city: string;
-  province: string;
-  country: string;
-  notes: string;
-}
-
-export const ClientsPage: React.FC = () => {
+export const ClientsPage: React.FC<ClientsPageProps> = ({ onNavigate }) => {
   const { t } = useBranding();
 
   const [clients, setClients] = useState<ClientItem[]>([]);
-  const [contactTypes, setContactTypes] = useState<ContactTypeItem[]>([]);
-  const [addressTypes, setAddressTypes] = useState<AddressTypeItem[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [bannerError, setBannerError] = useState<string | null>(null);
-
-  // Modal Cliente
-  const [clientModalOpen, setClientModalOpen] = useState(false);
-  const [editingClient, setEditingClient] = useState<ClientItem | null>(null);
-  const [clientForm, setClientForm] = useState<ClientFormState>(emptyClientForm);
-  const [submittingClient, setSubmittingClient] = useState(false);
-  const [clientFormError, setClientFormError] = useState<string | null>(null);
-
-  // Modal Contactos del Cliente
-  const [activeContactsClient, setActiveContactsClient] = useState<ClientItem | null>(null);
-  const [editingContact, setEditingContact] = useState<ClientContactItem | null>(null);
-  const [showContactForm, setShowContactForm] = useState(false);
-  const [contactForm, setContactForm] = useState<ContactFormState>({
-    contactTypeId: '',
-    name: '',
-    email: '',
-    phonePrefix: '+34',
-    phone: '',
-    notes: '',
-  });
-  const [savingContact, setSavingContact] = useState(false);
-
-  // Modal Direcciones del Cliente
-  const [activeAddressesClient, setActiveAddressesClient] = useState<ClientItem | null>(null);
-  const [editingAddress, setEditingAddress] = useState<ClientAddressItem | null>(null);
-  const [showAddressForm, setShowAddressForm] = useState(false);
-  const [addressForm, setAddressForm] = useState<AddressFormState>({
-    addressTypeId: '',
-    label: '',
-    street: '',
-    postalCode: '',
-    city: '',
-    province: '',
-    country: 'España',
-    notes: '',
-  });
-  const [savingAddress, setSavingAddress] = useState(false);
 
   const fetchClients = async (query = '') => {
     setLoading(true);
@@ -176,32 +43,11 @@ export const ClientsPage: React.FC = () => {
       if (res.ok) {
         const data: ClientItem[] = await res.json();
         setClients(data);
-        if (activeContactsClient) {
-          const refreshed = data.find((c) => c.id === activeContactsClient.id);
-          if (refreshed) setActiveContactsClient(refreshed);
-        }
-        if (activeAddressesClient) {
-          const refreshed = data.find((c) => c.id === activeAddressesClient.id);
-          if (refreshed) setActiveAddressesClient(refreshed);
-        }
       }
     } finally {
       setLoading(false);
     }
   };
-
-  const fetchCatalogs = async () => {
-    const [ctRes, atRes] = await Promise.all([
-      fetch('/api/contact-types'),
-      fetch('/api/address-types'),
-    ]);
-    if (ctRes.ok) setContactTypes(await ctRes.json());
-    if (atRes.ok) setAddressTypes(await atRes.json());
-  };
-
-  useEffect(() => {
-    fetchCatalogs();
-  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -209,64 +55,6 @@ export const ClientsPage: React.FC = () => {
     }, 200);
     return () => clearTimeout(timer);
   }, [search]);
-
-  // --- Handlers Cliente ---
-  const openCreateClientModal = () => {
-    setEditingClient(null);
-    setClientForm(emptyClientForm);
-    setClientFormError(null);
-    setClientModalOpen(true);
-  };
-
-  const openEditClientModal = (client: ClientItem) => {
-    setEditingClient(client);
-    setClientForm({
-      name: client.name,
-      taxId: client.taxId || '',
-      email: client.email || '',
-      phonePrefix: client.phonePrefix || '+34',
-      phone: client.phone || '',
-      street: '',
-      postalCode: '',
-      city: '',
-      province: '',
-      country: 'España',
-      notes: client.notes || '',
-    });
-    setClientFormError(null);
-    setClientModalOpen(true);
-  };
-
-  const handleSaveClient = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmittingClient(true);
-    setClientFormError(null);
-
-    try {
-      const url = editingClient ? `/api/clients/${editingClient.id}` : '/api/clients';
-      const method = editingClient ? 'PUT' : 'POST';
-
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(clientForm),
-      });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        setClientFormError(err.error || t.clients.saveError);
-        return;
-      }
-
-      setClientModalOpen(false);
-      setEditingClient(null);
-      await fetchClients(search);
-    } catch {
-      setClientFormError(t.clients.saveError);
-    } finally {
-      setSubmittingClient(false);
-    }
-  };
 
   const handleDeleteClient = async (client: ClientItem) => {
     if (!window.confirm(t.clients.deleteConfirm)) return;
@@ -286,201 +74,6 @@ export const ClientsPage: React.FC = () => {
       setClients((prev) => prev.filter((item) => item.id !== client.id));
     } catch {
       setBannerError(t.clients.deleteError);
-    }
-  };
-
-  // Helper genérico para mover en lista visual
-  const moveInArray = <T,>(list: T[], fromIndex: number, toIndex: number): T[] => {
-    if (toIndex < 0 || toIndex >= list.length || fromIndex === toIndex) return list;
-    const copy = [...list];
-    const [moved] = copy.splice(fromIndex, 1);
-    copy.splice(toIndex, 0, moved);
-    return copy;
-  };
-
-  // --- Handlers Contactos por Cliente ---
-  const openContactsModal = (client: ClientItem) => {
-    setActiveContactsClient(client);
-    setShowContactForm(false);
-    setEditingContact(null);
-  };
-
-  const openNewContactForm = () => {
-    setEditingContact(null);
-    setContactForm({
-      contactTypeId: contactTypes[0]?.id || '',
-      name: '',
-      email: '',
-      phonePrefix: '+34',
-      phone: '',
-      notes: '',
-    });
-    setShowContactForm(true);
-  };
-
-  const openEditContactForm = (contact: ClientContactItem) => {
-    setEditingContact(contact);
-    setContactForm({
-      contactTypeId: contact.contactTypeId,
-      name: contact.name,
-      email: contact.email || '',
-      phonePrefix: contact.phonePrefix || '+34',
-      phone: contact.phone || '',
-      notes: contact.notes || '',
-    });
-    setShowContactForm(true);
-  };
-
-  const handleSaveContact = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeContactsClient) return;
-    setSavingContact(true);
-
-    try {
-      const url = editingContact
-        ? `/api/clients/${activeContactsClient.id}/contacts/${editingContact.id}`
-        : `/api/clients/${activeContactsClient.id}/contacts`;
-      const method = editingContact ? 'PUT' : 'POST';
-
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(contactForm),
-      });
-
-      if (res.ok) {
-        setShowContactForm(false);
-        setEditingContact(null);
-        await fetchClients(search);
-      }
-    } finally {
-      setSavingContact(false);
-    }
-  };
-
-  const handleReorderClientContacts = async (fromIndex: number, toIndex: number) => {
-    if (!activeContactsClient) return;
-    const reordered = moveInArray(activeContactsClient.contacts, fromIndex, toIndex);
-    setActiveContactsClient({ ...activeContactsClient, contacts: reordered });
-
-    const res = await fetch(
-      `/api/clients/${activeContactsClient.id}/contacts/reorder`,
-      {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderedIds: reordered.map((c) => c.id) }),
-      }
-    );
-    if (res.ok) {
-      await fetchClients(search);
-    }
-  };
-
-  const handleDeleteContact = async (contactId: string) => {
-    if (!activeContactsClient) return;
-    if (!window.confirm(t.clients.deleteContactConfirm)) return;
-
-    const res = await fetch(
-      `/api/clients/${activeContactsClient.id}/contacts/${contactId}`,
-      { method: 'DELETE' }
-    );
-    if (res.ok) {
-      await fetchClients(search);
-    }
-  };
-
-  // --- Handlers Direcciones por Cliente ---
-  const openAddressesModal = (client: ClientItem) => {
-    setActiveAddressesClient(client);
-    setShowAddressForm(false);
-    setEditingAddress(null);
-  };
-
-  const openNewAddressForm = () => {
-    setEditingAddress(null);
-    setAddressForm({
-      addressTypeId: addressTypes[0]?.id || '',
-      label: '',
-      street: '',
-      postalCode: '',
-      city: '',
-      province: '',
-      country: 'España',
-      notes: '',
-    });
-    setShowAddressForm(true);
-  };
-
-  const openEditAddressForm = (address: ClientAddressItem) => {
-    setEditingAddress(address);
-    setAddressForm({
-      addressTypeId: address.addressTypeId,
-      label: address.label || '',
-      street: address.street,
-      postalCode: address.postalCode || '',
-      city: address.city || '',
-      province: address.province || '',
-      country: address.country || 'España',
-      notes: address.notes || '',
-    });
-    setShowAddressForm(true);
-  };
-
-  const handleSaveAddress = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeAddressesClient) return;
-    setSavingAddress(true);
-
-    try {
-      const url = editingAddress
-        ? `/api/clients/${activeAddressesClient.id}/addresses/${editingAddress.id}`
-        : `/api/clients/${activeAddressesClient.id}/addresses`;
-      const method = editingAddress ? 'PUT' : 'POST';
-
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(addressForm),
-      });
-
-      if (res.ok) {
-        setShowAddressForm(false);
-        setEditingAddress(null);
-        await fetchClients(search);
-      }
-    } finally {
-      setSavingAddress(false);
-    }
-  };
-
-  const handleReorderClientAddresses = async (fromIndex: number, toIndex: number) => {
-    if (!activeAddressesClient) return;
-    const reordered = moveInArray(activeAddressesClient.addresses, fromIndex, toIndex);
-    setActiveAddressesClient({ ...activeAddressesClient, addresses: reordered });
-
-    const res = await fetch(
-      `/api/clients/${activeAddressesClient.id}/addresses/reorder`,
-      {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderedIds: reordered.map((a) => a.id) }),
-      }
-    );
-    if (res.ok) {
-      await fetchClients(search);
-    }
-  };
-
-  const handleDeleteAddress = async (addressId: string) => {
-    if (!activeAddressesClient) return;
-    if (!window.confirm(t.clients.deleteAddressConfirm)) return;
-
-    const res = await fetch(
-      `/api/clients/${activeAddressesClient.id}/addresses/${addressId}`,
-      { method: 'DELETE' }
-    );
-    if (res.ok) {
-      await fetchClients(search);
     }
   };
 
@@ -528,7 +121,7 @@ export const ClientsPage: React.FC = () => {
         </div>
 
         <button
-          onClick={openCreateClientModal}
+          onClick={() => onNavigate('/clients/new')}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-medium text-white transition-colors w-full sm:w-auto"
         >
           <Plus className="w-4 h-4" />
@@ -591,8 +184,12 @@ export const ClientsPage: React.FC = () => {
                   className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 shadow-xs space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-semibold text-base text-zinc-900 dark:text-zinc-100 truncate">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(`/clients/${client.id}/edit`)}
+                      className="min-w-0 text-left group"
+                    >
+                      <h3 className="font-semibold text-base text-zinc-900 dark:text-zinc-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate">
                         {client.name}
                       </h3>
                       {client.taxId && (
@@ -600,11 +197,11 @@ export const ClientsPage: React.FC = () => {
                           {client.taxId}
                         </span>
                       )}
-                    </div>
+                    </button>
 
                     <div className="flex items-center gap-1 shrink-0">
                       <button
-                        onClick={() => openEditClientModal(client)}
+                        onClick={() => onNavigate(`/clients/${client.id}/edit`)}
                         title={t.clients.editAction}
                         className="p-2 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
                       >
@@ -620,7 +217,6 @@ export const ClientsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Dirección principal con Google Maps en nueva pestaña */}
                   {primaryAddr && (
                     <div className="space-y-1">
                       <div className="flex items-center gap-1.5 text-xs">
@@ -650,7 +246,6 @@ export const ClientsPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Contacto principal con enlaces en nueva pestaña */}
                   <div className="space-y-2 text-sm">
                     {primary.typeName && (
                       <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
@@ -690,31 +285,23 @@ export const ClientsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Accesos rápidos a Contactos y Direcciones */}
-                  <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                  <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                     <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => openContactsModal(client)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline py-1"
-                      >
+                      <span className="inline-flex items-center gap-1">
                         <Contact className="w-3.5 h-3.5" />
                         <span>
-                          {t.clients.manageContactsAction} ({client.contacts?.length ?? 0})
+                          {t.clients.manageContactsAction}: {client.contacts?.length ?? 0}
                         </span>
-                      </button>
-
-                      <button
-                        onClick={() => openAddressesModal(client)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400 hover:underline py-1"
-                      >
+                      </span>
+                      <span className="inline-flex items-center gap-1">
                         <Building2 className="w-3.5 h-3.5" />
                         <span>
-                          {t.clients.manageAddressesAction} ({client.addresses?.length ?? 0})
+                          {t.clients.manageAddressesAction}: {client.addresses?.length ?? 0}
                         </span>
-                      </button>
+                      </span>
                     </div>
 
-                    <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                    <span>
                       {t.clients.colInvoices}: {client._count?.invoices ?? 0}
                     </span>
                   </div>
@@ -753,9 +340,13 @@ export const ClientsPage: React.FC = () => {
                         className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors"
                       >
                         <td className="py-3.5 px-4">
-                          <div className="font-medium text-zinc-900 dark:text-zinc-100">
+                          <button
+                            type="button"
+                            onClick={() => onNavigate(`/clients/${client.id}/edit`)}
+                            className="font-medium text-zinc-900 dark:text-zinc-100 hover:text-blue-600 dark:hover:text-blue-400 text-left transition-colors"
+                          >
                             {client.name}
-                          </div>
+                          </button>
                           {primaryAddr && (
                             <div className="mt-1 flex items-center gap-1.5">
                               {primaryAddr.typeName && (
@@ -771,7 +362,7 @@ export const ClientsPage: React.FC = () => {
                                 className="inline-flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 group min-w-0"
                               >
                                 <MapPin className="w-3 h-3 shrink-0 text-blue-600 dark:text-blue-400" />
-                                <span className="truncate max-w-[230px] group-hover:underline">
+                                <span className="truncate max-w-[260px] xl:max-w-md group-hover:underline">
                                   {primaryAddr.fullText}
                                 </span>
                                 <ExternalLink className="w-2.5 h-2.5 opacity-60 shrink-0" />
@@ -840,25 +431,17 @@ export const ClientsPage: React.FC = () => {
                         </td>
 
                         <td className="py-3.5 px-4 text-center">
-                          <button
-                            onClick={() => openContactsModal(client)}
-                            title={t.clients.manageContactsAction}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-100 hover:bg-blue-100 text-zinc-700 hover:text-blue-700 dark:bg-zinc-800 dark:hover:bg-blue-950 dark:text-zinc-300 dark:hover:text-blue-300 transition-colors"
-                          >
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                             <Contact className="w-3.5 h-3.5" />
                             <span>{client.contacts?.length ?? 0}</span>
-                          </button>
+                          </span>
                         </td>
 
                         <td className="py-3.5 px-4 text-center">
-                          <button
-                            onClick={() => openAddressesModal(client)}
-                            title={t.clients.manageAddressesAction}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-100 hover:bg-amber-100 text-zinc-700 hover:text-amber-800 dark:bg-zinc-800 dark:hover:bg-amber-950 dark:text-zinc-300 dark:hover:text-amber-300 transition-colors"
-                          >
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                             <Building2 className="w-3.5 h-3.5" />
                             <span>{client.addresses?.length ?? 0}</span>
-                          </button>
+                          </span>
                         </td>
 
                         <td className="py-3.5 px-4 text-center">
@@ -870,21 +453,7 @@ export const ClientsPage: React.FC = () => {
                         <td className="py-3.5 px-4 text-right">
                           <div className="inline-flex items-center gap-1">
                             <button
-                              onClick={() => openContactsModal(client)}
-                              title={t.clients.manageContactsAction}
-                              className="p-2 rounded-lg text-zinc-500 hover:text-blue-600 hover:bg-blue-50 dark:text-zinc-400 dark:hover:text-blue-400 dark:hover:bg-blue-950/50 transition-colors"
-                            >
-                              <Contact className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => openAddressesModal(client)}
-                              title={t.clients.manageAddressesAction}
-                              className="p-2 rounded-lg text-zinc-500 hover:text-amber-600 hover:bg-amber-50 dark:text-zinc-400 dark:hover:text-amber-400 dark:hover:bg-amber-950/50 transition-colors"
-                            >
-                              <Building2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => openEditClientModal(client)}
+                              onClick={() => onNavigate(`/clients/${client.id}/edit`)}
                               title={t.clients.editAction}
                               className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                             >
@@ -907,857 +476,6 @@ export const ClientsPage: React.FC = () => {
             </div>
           </div>
         </>
-      )}
-
-      {/* MODAL 1: Crear / Editar Cliente */}
-      {clientModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xl">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 sticky top-0 bg-white dark:bg-zinc-900 z-10">
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                {editingClient ? t.clients.modalEditTitle : t.clients.modalNewTitle}
-              </h2>
-              <button
-                onClick={() => setClientModalOpen(false)}
-                className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveClient} className="p-5 space-y-4">
-              {!editingClient && (
-                <p className="text-xs text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900/60 rounded-lg px-3 py-2">
-                  {t.clients.autoDefaultContactHint}
-                </p>
-              )}
-
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  {t.clients.fieldName} *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={clientForm.name}
-                  onChange={(e) => setClientForm({ ...clientForm, name: e.target.value })}
-                  placeholder={t.clients.fieldNamePlaceholder}
-                  className="w-full px-3.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
-                    {t.clients.fieldTaxId}
-                  </label>
-                  <input
-                    type="text"
-                    value={clientForm.taxId}
-                    onChange={(e) =>
-                      setClientForm({ ...clientForm, taxId: e.target.value })
-                    }
-                    placeholder={t.clients.fieldTaxIdPlaceholder}
-                    className="w-full px-3.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
-                    {t.clients.fieldEmail}
-                  </label>
-                  <input
-                    type="email"
-                    value={clientForm.email}
-                    onChange={(e) =>
-                      setClientForm({ ...clientForm, email: e.target.value })
-                    }
-                    placeholder={t.clients.fieldEmailPlaceholder}
-                    className="w-full px-3.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  {t.clients.fieldPhone}
-                </label>
-                <div className="flex gap-2">
-                  <select
-                    aria-label={t.clients.fieldPrefix}
-                    value={clientForm.phonePrefix}
-                    onChange={(e) =>
-                      setClientForm({ ...clientForm, phonePrefix: e.target.value })
-                    }
-                    className="w-32 shrink-0 px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                  >
-                    {PHONE_PREFIXES.map((p) => (
-                      <option key={p.code} value={p.code}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="tel"
-                    value={clientForm.phone}
-                    onChange={(e) =>
-                      setClientForm({ ...clientForm, phone: e.target.value })
-                    }
-                    placeholder={t.clients.fieldPhonePlaceholder}
-                    className="flex-1 min-w-0 px-3.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-              </div>
-
-              {/* Dirección inicial al dar de alta el cliente + Comprobador */}
-              {!editingClient && (
-                <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800 space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                    {t.clients.initialAddressSection}
-                  </p>
-
-                  <div>
-                    <input
-                      type="text"
-                      value={clientForm.street}
-                      onChange={(e) =>
-                        setClientForm({ ...clientForm, street: e.target.value })
-                      }
-                      placeholder={t.clients.fieldStreetPlaceholder}
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <input
-                      type="text"
-                      value={clientForm.postalCode}
-                      onChange={(e) =>
-                        setClientForm({ ...clientForm, postalCode: e.target.value })
-                      }
-                      placeholder={t.clients.fieldPostalCodePlaceholder}
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                    />
-                    <input
-                      type="text"
-                      value={clientForm.city}
-                      onChange={(e) =>
-                        setClientForm({ ...clientForm, city: e.target.value })
-                      }
-                      placeholder={t.clients.fieldCityPlaceholder}
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <input
-                      type="text"
-                      value={clientForm.province}
-                      onChange={(e) =>
-                        setClientForm({ ...clientForm, province: e.target.value })
-                      }
-                      placeholder={t.clients.fieldProvincePlaceholder}
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                    />
-                    <input
-                      type="text"
-                      value={clientForm.country}
-                      onChange={(e) =>
-                        setClientForm({ ...clientForm, country: e.target.value })
-                      }
-                      placeholder={t.clients.fieldCountryPlaceholder}
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-
-                  <AddressVerifier
-                    query={formatFullAddress({
-                      street: clientForm.street,
-                      postalCode: clientForm.postalCode,
-                      city: clientForm.city,
-                      province: clientForm.province,
-                      country: clientForm.country,
-                    })}
-                    onApplyNormalized={(fields) =>
-                      setClientForm((prev) => ({
-                        ...prev,
-                        street: fields.street || prev.street,
-                        postalCode: fields.postalCode || prev.postalCode,
-                        city: fields.city || prev.city,
-                        province: fields.province || prev.province,
-                        country: fields.country || prev.country,
-                      }))
-                    }
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
-                  {t.clients.fieldNotes}
-                </label>
-                <textarea
-                  rows={2}
-                  value={clientForm.notes}
-                  onChange={(e) =>
-                    setClientForm({ ...clientForm, notes: e.target.value })
-                  }
-                  placeholder={t.clients.fieldNotesPlaceholder}
-                  className="w-full px-3.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                />
-              </div>
-
-              {clientFormError && (
-                <p className="text-sm text-red-600 dark:text-red-400">{clientFormError}</p>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-200 dark:border-zinc-800">
-                <button
-                  type="button"
-                  onClick={() => setClientModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-                >
-                  {t.clients.cancelBtn}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingClient}
-                  className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-sm font-medium text-white transition-colors"
-                >
-                  {submittingClient ? t.clients.savingBtn : t.clients.saveBtn}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 2: Contactos del Cliente (orden visual sin enteros, recalcula 0..1000 alrededor) */}
-      {activeContactsClient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xl">
-            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 sticky top-0 bg-white dark:bg-zinc-900 z-10">
-              <div>
-                <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                  {t.clients.contactsModalTitle} — {activeContactsClient.name}
-                </h2>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  {t.clients.contactsModalSubtitle}
-                </p>
-              </div>
-              <button
-                onClick={() => setActiveContactsClient(null)}
-                className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800 shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-5">
-              {!showContactForm && (
-                <div className="flex justify-end">
-                  <button
-                    onClick={openNewContactForm}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-medium text-white transition-colors"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>{t.clients.addContactBtn}</span>
-                  </button>
-                </div>
-              )}
-
-              {showContactForm && (
-                <form
-                  onSubmit={handleSaveContact}
-                  className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-3.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                      {editingContact
-                        ? t.clients.editContactTitle
-                        : t.clients.newContactTitle}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setShowContactForm(false)}
-                      className="text-zinc-400 hover:text-zinc-600"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        {t.clients.contactTypeLabel} *
-                      </label>
-                      <select
-                        required
-                        value={contactForm.contactTypeId}
-                        onChange={(e) =>
-                          setContactForm({ ...contactForm, contactTypeId: e.target.value })
-                        }
-                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                      >
-                        {contactTypes.map((ct) => (
-                          <option key={ct.id} value={ct.id}>
-                            {ct.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        {t.clients.contactNameLabel} *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={contactForm.name}
-                        onChange={(e) =>
-                          setContactForm({ ...contactForm, name: e.target.value })
-                        }
-                        placeholder={t.clients.contactNamePlaceholder}
-                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        {t.clients.fieldEmail}
-                      </label>
-                      <input
-                        type="email"
-                        value={contactForm.email}
-                        onChange={(e) =>
-                          setContactForm({ ...contactForm, email: e.target.value })
-                        }
-                        placeholder={t.clients.fieldEmailPlaceholder}
-                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        {t.clients.fieldPhone}
-                      </label>
-                      <div className="flex gap-2">
-                        <select
-                          value={contactForm.phonePrefix}
-                          onChange={(e) =>
-                            setContactForm({
-                              ...contactForm,
-                              phonePrefix: e.target.value,
-                            })
-                          }
-                          className="w-28 shrink-0 px-2 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                        >
-                          {PHONE_PREFIXES.map((p) => (
-                            <option key={p.code} value={p.code}>
-                              {p.label}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="tel"
-                          value={contactForm.phone}
-                          onChange={(e) =>
-                            setContactForm({ ...contactForm, phone: e.target.value })
-                          }
-                          placeholder={t.clients.fieldPhonePlaceholder}
-                          className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                      {t.clients.contactNotesLabel}
-                    </label>
-                    <input
-                      type="text"
-                      value={contactForm.notes}
-                      onChange={(e) =>
-                        setContactForm({ ...contactForm, notes: e.target.value })
-                      }
-                      placeholder={t.clients.contactNotesPlaceholder}
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-
-                  <div className="flex justify-end gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowContactForm(false)}
-                      className="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                    >
-                      {t.clients.cancelBtn}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={savingContact}
-                      className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-medium text-white"
-                    >
-                      {savingContact ? t.clients.savingBtn : t.clients.saveContactBtn}
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {activeContactsClient.contacts.length === 0 ? (
-                <p className="text-sm text-center text-zinc-500 dark:text-zinc-400 py-6">
-                  {t.clients.noContactsYet}
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {activeContactsClient.contacts.map((contact, idx) => {
-                    const phoneText = formatPhoneDisplay(
-                      contact.phonePrefix,
-                      contact.phone
-                    );
-
-                    return (
-                      <div
-                        key={contact.id}
-                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800"
-                      >
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <select
-                              aria-label={t.settings.positionLabel}
-                              value={idx}
-                              onChange={(e) =>
-                                handleReorderClientContacts(idx, Number(e.target.value))
-                              }
-                              className="px-2 py-0.5 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                            >
-                              {activeContactsClient.contacts.map((_, optIdx) => (
-                                <option key={optIdx} value={optIdx}>
-                                  {optIdx + 1}º
-                                </option>
-                              ))}
-                            </select>
-
-                            <span className="px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                              {contact.contactType.name}
-                            </span>
-                            <span className="font-medium text-sm text-zinc-900 dark:text-zinc-100">
-                              {contact.name}
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-3 text-xs">
-                            {contact.email && (
-                              <a
-                                href={buildMailtoHref(contact.email)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title={t.clients.sendMailTitle}
-                                className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"
-                              >
-                                <Mail className="w-3.5 h-3.5" />
-                                <span>{contact.email}</span>
-                              </a>
-                            )}
-
-                            {phoneText && (
-                              <a
-                                href={buildTelHref(contact.phonePrefix, contact.phone)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title={t.clients.callPhoneTitle}
-                                className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline"
-                              >
-                                <Phone className="w-3.5 h-3.5" />
-                                <span>{phoneText}</span>
-                              </a>
-                            )}
-                          </div>
-
-                          {contact.notes && (
-                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                              {contact.notes}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1 self-end sm:self-center shrink-0">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => handleReorderClientContacts(idx, idx - 1)}
-                            title={t.settings.moveUpTitle}
-                            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 disabled:opacity-30 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800"
-                          >
-                            <ArrowUp className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={idx === activeContactsClient.contacts.length - 1}
-                            onClick={() => handleReorderClientContacts(idx, idx + 1)}
-                            title={t.settings.moveDownTitle}
-                            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 disabled:opacity-30 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800"
-                          >
-                            <ArrowDown className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => openEditContactForm(contact)}
-                            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteContact(contact.id)}
-                            className="p-2 rounded-lg text-zinc-500 hover:text-red-600 hover:bg-red-50 dark:text-zinc-400 dark:hover:text-red-400 dark:hover:bg-red-950/50"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 3: Direcciones del Cliente (Facturación, Entrega y personalizadas + Comprobador) */}
-      {activeAddressesClient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xl">
-            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 sticky top-0 bg-white dark:bg-zinc-900 z-10">
-              <div>
-                <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                  {t.clients.addressesModalTitle} — {activeAddressesClient.name}
-                </h2>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  {t.clients.addressesModalSubtitle}
-                </p>
-              </div>
-              <button
-                onClick={() => setActiveAddressesClient(null)}
-                className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800 shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-5">
-              {!showAddressForm && (
-                <div className="flex justify-end">
-                  <button
-                    onClick={openNewAddressForm}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-medium text-white transition-colors"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>{t.clients.addAddressBtn}</span>
-                  </button>
-                </div>
-              )}
-
-              {showAddressForm && (
-                <form
-                  onSubmit={handleSaveAddress}
-                  className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-3.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                      {editingAddress
-                        ? t.clients.editAddressTitle
-                        : t.clients.newAddressTitle}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddressForm(false)}
-                      className="text-zinc-400 hover:text-zinc-600"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        {t.clients.addressTypeLabel} *
-                      </label>
-                      <select
-                        required
-                        value={addressForm.addressTypeId}
-                        onChange={(e) =>
-                          setAddressForm({ ...addressForm, addressTypeId: e.target.value })
-                        }
-                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                      >
-                        {addressTypes.map((at) => (
-                          <option key={at.id} value={at.id}>
-                            {at.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        {t.clients.addressAliasLabel}
-                      </label>
-                      <input
-                        type="text"
-                        value={addressForm.label}
-                        onChange={(e) =>
-                          setAddressForm({ ...addressForm, label: e.target.value })
-                        }
-                        placeholder={t.clients.addressAliasPlaceholder}
-                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                      {t.clients.fieldStreet} *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={addressForm.street}
-                      onChange={(e) =>
-                        setAddressForm({ ...addressForm, street: e.target.value })
-                      }
-                      placeholder={t.clients.fieldStreetPlaceholder}
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        {t.clients.fieldPostalCode}
-                      </label>
-                      <input
-                        type="text"
-                        value={addressForm.postalCode}
-                        onChange={(e) =>
-                          setAddressForm({ ...addressForm, postalCode: e.target.value })
-                        }
-                        placeholder={t.clients.fieldPostalCodePlaceholder}
-                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        {t.clients.fieldCity}
-                      </label>
-                      <input
-                        type="text"
-                        value={addressForm.city}
-                        onChange={(e) =>
-                          setAddressForm({ ...addressForm, city: e.target.value })
-                        }
-                        placeholder={t.clients.fieldCityPlaceholder}
-                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        {t.clients.fieldProvince}
-                      </label>
-                      <input
-                        type="text"
-                        value={addressForm.province}
-                        onChange={(e) =>
-                          setAddressForm({ ...addressForm, province: e.target.value })
-                        }
-                        placeholder={t.clients.fieldProvincePlaceholder}
-                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                        {t.clients.fieldCountry}
-                      </label>
-                      <input
-                        type="text"
-                        value={addressForm.country}
-                        onChange={(e) =>
-                          setAddressForm({ ...addressForm, country: e.target.value })
-                        }
-                        placeholder={t.clients.fieldCountryPlaceholder}
-                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Comprobador en vivo de la dirección escrita */}
-                  <AddressVerifier
-                    query={formatFullAddress(addressForm)}
-                    onApplyNormalized={(fields) =>
-                      setAddressForm((prev) => ({
-                        ...prev,
-                        street: fields.street || prev.street,
-                        postalCode: fields.postalCode || prev.postalCode,
-                        city: fields.city || prev.city,
-                        province: fields.province || prev.province,
-                        country: fields.country || prev.country,
-                      }))
-                    }
-                  />
-
-                  <div>
-                    <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                      {t.clients.contactNotesLabel}
-                    </label>
-                    <input
-                      type="text"
-                      value={addressForm.notes}
-                      onChange={(e) =>
-                        setAddressForm({ ...addressForm, notes: e.target.value })
-                      }
-                      placeholder={t.clients.contactNotesPlaceholder}
-                      className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-
-                  <div className="flex justify-end gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowAddressForm(false)}
-                      className="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                    >
-                      {t.clients.cancelBtn}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={savingAddress}
-                      className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-medium text-white"
-                    >
-                      {savingAddress ? t.clients.savingBtn : t.clients.saveAddressBtn}
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {activeAddressesClient.addresses.length === 0 ? (
-                <p className="text-sm text-center text-zinc-500 dark:text-zinc-400 py-6">
-                  {t.clients.noAddressesYet}
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {activeAddressesClient.addresses.map((addr, idx) => {
-                    const fullAddr = formatFullAddress(addr);
-
-                    return (
-                      <div
-                        key={addr.id}
-                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-zinc-800"
-                      >
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <select
-                              aria-label={t.settings.positionLabel}
-                              value={idx}
-                              onChange={(e) =>
-                                handleReorderClientAddresses(idx, Number(e.target.value))
-                              }
-                              className="px-2 py-0.5 rounded bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                            >
-                              {activeAddressesClient.addresses.map((_, optIdx) => (
-                                <option key={optIdx} value={optIdx}>
-                                  {optIdx + 1}º
-                                </option>
-                              ))}
-                            </select>
-
-                            <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                              {addr.addressType.name}
-                            </span>
-
-                            {addr.label && (
-                              <span className="font-medium text-sm text-zinc-900 dark:text-zinc-100">
-                                {addr.label}
-                              </span>
-                            )}
-                          </div>
-
-                          <a
-                            href={buildMapsHref(fullAddr)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={t.clients.openMapsTitle}
-                            className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-blue-600 dark:text-blue-400 hover:underline"
-                          >
-                            <MapPin className="w-3.5 h-3.5 shrink-0" />
-                            <span>{fullAddr}</span>
-                            <ExternalLink className="w-3 h-3 shrink-0" />
-                          </a>
-
-                          {addr.notes && (
-                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                              {addr.notes}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1 self-end sm:self-center shrink-0">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => handleReorderClientAddresses(idx, idx - 1)}
-                            title={t.settings.moveUpTitle}
-                            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 disabled:opacity-30 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800"
-                          >
-                            <ArrowUp className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={idx === activeAddressesClient.addresses.length - 1}
-                            onClick={() => handleReorderClientAddresses(idx, idx + 1)}
-                            title={t.settings.moveDownTitle}
-                            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 disabled:opacity-30 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800"
-                          >
-                            <ArrowDown className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => openEditAddressForm(addr)}
-                            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteAddress(addr.id)}
-                            className="p-2 rounded-lg text-zinc-500 hover:text-red-600 hover:bg-red-50 dark:text-zinc-400 dark:hover:text-red-400 dark:hover:bg-red-950/50"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
       )}
     </div>
   );

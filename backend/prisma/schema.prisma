@@ -12,6 +12,7 @@ model AppSettings {
   appName   String   @default("simplecrm")
   theme     String   @default("dark")
   language  String   @default("es")
+  fullWidth Boolean  @default(false)
   hasLogo   Boolean  @default(false)
   updatedAt DateTime @updatedAt
 }

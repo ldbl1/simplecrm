@@ -29,6 +29,7 @@ async function getOrCreateSettings() {
       appName: 'simplecrm',
       theme: 'dark',
       language: 'es',
+      fullWidth: false,
       hasLogo: false,
     },
   });
@@ -38,6 +39,7 @@ function formatSettings(settings: {
   appName: string;
   theme: string;
   language: string;
+  fullWidth: boolean;
   hasLogo: boolean;
   updatedAt: Date;
 }) {
@@ -46,6 +48,7 @@ function formatSettings(settings: {
     appName: settings.appName,
     theme: settings.theme === 'light' ? 'light' : 'dark',
     language: settings.language === 'en' ? 'en' : 'es',
+    fullWidth: Boolean(settings.fullWidth),
     hasLogo: settings.hasLogo,
     logoUrl: settings.hasLogo ? `/api/settings/logo?v=${version}` : null,
     faviconUrl: `/favicon.ico?v=${version}`,
@@ -81,6 +84,13 @@ router.put('/', upload.single('logo'), async (req, res) => {
         ? req.body.language
         : current.language;
 
+    const fullWidth =
+      req.body.fullWidth === 'true'
+        ? true
+        : req.body.fullWidth === 'false'
+          ? false
+          : current.fullWidth;
+
     let hasLogo = current.hasLogo;
 
     if (req.file) {
@@ -113,7 +123,7 @@ router.put('/', upload.single('logo'), async (req, res) => {
 
     const updated = await prisma.appSettings.update({
       where: { id: 1 },
-      data: { appName, theme, language, hasLogo },
+      data: { appName, theme, language, fullWidth, hasLogo },
     });
 
     res.json(formatSettings(updated));

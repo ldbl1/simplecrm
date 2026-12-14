@@ -10,6 +10,7 @@ export interface BrandingData {
   appName: string;
   theme: Theme;
   language: Language;
+  fullWidth: boolean;
   hasLogo: boolean;
   logoUrl: string | null;
   faviconUrl: string;
@@ -33,11 +34,16 @@ function getInitialLanguage(): Language {
   return saved === 'en' ? 'en' : 'es';
 }
 
+function getInitialFullWidth(): boolean {
+  return localStorage.getItem('simplecrm_full_width') === 'true';
+}
+
 export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<BrandingData>(() => ({
     appName: 'simplecrm',
     theme: getInitialTheme(),
     language: getInitialLanguage(),
+    fullWidth: getInitialFullWidth(),
     hasLogo: false,
     logoUrl: null,
     faviconUrl: '/favicon.ico',
@@ -50,6 +56,7 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     localStorage.setItem('simplecrm_theme', data.theme);
     localStorage.setItem('simplecrm_language', data.language);
+    localStorage.setItem('simplecrm_full_width', String(Boolean(data.fullWidth)));
 
     const link = document.getElementById('app-favicon') as HTMLLinkElement | null;
     if (link) {

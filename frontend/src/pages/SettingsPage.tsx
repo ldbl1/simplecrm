@@ -40,16 +40,17 @@ export const SettingsPage: React.FC = () => {
     appName,
     theme,
     language,
+    fullWidth,
     logoUrl,
     faviconUrl,
     t,
     updateBrandingState,
   } = useBranding();
 
-  // Branding / tema / idioma
   const [nameInput, setNameInput] = useState(appName);
   const [themeInput, setThemeInput] = useState<Theme>(theme);
   const [languageInput, setLanguageInput] = useState<Language>(language);
+  const [fullWidthInput, setFullWidthInput] = useState<boolean>(fullWidth);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
@@ -57,13 +58,11 @@ export const SettingsPage: React.FC = () => {
   const [savedToast, setSavedToast] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Tipos de contacto
   const [contactTypes, setContactTypes] = useState<ContactTypeItem[]>([]);
   const [newContactTypeName, setNewContactTypeName] = useState('');
   const [contactTypeError, setContactTypeError] = useState<string | null>(null);
   const [contactTypeSavedId, setContactTypeSavedId] = useState<string | null>(null);
 
-  // Tipos de dirección
   const [addressTypes, setAddressTypes] = useState<AddressTypeItem[]>([]);
   const [newAddressTypeName, setNewAddressTypeName] = useState('');
   const [addressTypeError, setAddressTypeError] = useState<string | null>(null);
@@ -73,7 +72,8 @@ export const SettingsPage: React.FC = () => {
     setNameInput(appName);
     setThemeInput(theme);
     setLanguageInput(language);
-  }, [appName, theme, language]);
+    setFullWidthInput(fullWidth);
+  }, [appName, theme, language, fullWidth]);
 
   const fetchContactTypes = async () => {
     const res = await fetch('/api/contact-types');
@@ -115,6 +115,7 @@ export const SettingsPage: React.FC = () => {
       formData.append('appName', nameInput);
       formData.append('theme', themeInput);
       formData.append('language', languageInput);
+      formData.append('fullWidth', String(fullWidthInput));
 
       if (selectedFile) formData.append('logo', selectedFile);
       if (removeLogo) formData.append('removeLogo', 'true');
@@ -143,7 +144,6 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  // --- Reordenación con recálculo automático 0..1000 ---
   const moveItemToIndex = <T extends { id: string }>(
     list: T[],
     fromIndex: number,
@@ -219,7 +219,6 @@ export const SettingsPage: React.FC = () => {
     await fetchContactTypes();
   };
 
-  // --- Handlers Tipos de Dirección ---
   const handleReorderAddressTypes = async (fromIndex: number, toIndex: number) => {
     const reordered = moveItemToIndex(addressTypes, fromIndex, toIndex);
     setAddressTypes(reordered);
@@ -286,7 +285,7 @@ export const SettingsPage: React.FC = () => {
   const activeLogoPreview = removeLogo ? null : previewUrl || logoUrl;
 
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className={`${fullWidth ? 'w-full' : 'max-w-3xl'} space-y-8`}>
       <div>
         <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">
           {t.settings.title}
@@ -296,7 +295,6 @@ export const SettingsPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Formulario de identidad, tema e idioma */}
       <form
         onSubmit={handleSubmitBranding}
         className="space-y-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 sm:p-6 shadow-xs"
@@ -316,6 +314,7 @@ export const SettingsPage: React.FC = () => {
           />
         </div>
 
+        {/* Tema e Idioma */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">
@@ -331,7 +330,7 @@ export const SettingsPage: React.FC = () => {
                     : 'bg-zinc-50 dark:bg-zinc-950 border-zinc-300 dark:border-zinc-800 text-zinc-700 dark:text-zinc-400'
                 }`}
               >
-                <Moon className="w-4 h-4" />
+                <Moon className="w-4 h-4 shrink-0" />
                 <span>{t.settings.themeDark}</span>
               </button>
 
@@ -344,7 +343,7 @@ export const SettingsPage: React.FC = () => {
                     : 'bg-zinc-50 dark:bg-zinc-950 border-zinc-300 dark:border-zinc-800 text-zinc-700 dark:text-zinc-400'
                 }`}
               >
-                <Sun className="w-4 h-4" />
+                <Sun className="w-4 h-4 shrink-0" />
                 <span>{t.settings.themeLight}</span>
               </button>
             </div>
@@ -368,6 +367,22 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Check para utilizar ancho completo de la pantalla */}
+        <div>
+          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={fullWidthInput}
+              onChange={(e) => setFullWidthInput(e.target.checked)}
+              className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-blue-600 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
+            />
+            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+              {t.settings.useFullWidthLabel}
+            </span>
+          </label>
+        </div>
+
+        {/* Logotipo y Favicon */}
         <div>
           <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
             {t.settings.logoLabel}
@@ -487,24 +502,9 @@ export const SettingsPage: React.FC = () => {
           {contactTypes.map((ct, idx) => (
             <div
               key={ct.id}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 bg-zinc-50/50 dark:bg-zinc-950/40"
+              className="flex items-center justify-between gap-2.5 p-3 bg-zinc-50/50 dark:bg-zinc-950/40"
             >
               <div className="flex items-center gap-2 flex-1 min-w-0">
-                <select
-                  aria-label={t.settings.positionLabel}
-                  value={idx}
-                  onChange={(e) =>
-                    handleReorderContactTypes(idx, Number(e.target.value))
-                  }
-                  className="px-2 py-1.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                >
-                  {contactTypes.map((_, optIdx) => (
-                    <option key={optIdx} value={optIdx}>
-                      {optIdx + 1}º
-                    </option>
-                  ))}
-                </select>
-
                 <input
                   type="text"
                   value={ct.name}
@@ -525,7 +525,7 @@ export const SettingsPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center gap-1 self-end sm:self-auto">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   disabled={idx === 0}
@@ -575,7 +575,7 @@ export const SettingsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Catálogo 2: Tipos de Dirección (Facturación y Entrega protegidos) */}
+      {/* Catálogo 2: Tipos de Dirección */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 sm:p-6 shadow-xs space-y-5">
         <div>
           <div className="flex items-center gap-2">
@@ -615,24 +615,9 @@ export const SettingsPage: React.FC = () => {
           {addressTypes.map((at, idx) => (
             <div
               key={at.id}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 bg-zinc-50/50 dark:bg-zinc-950/40"
+              className="flex items-center justify-between gap-2.5 p-3 bg-zinc-50/50 dark:bg-zinc-950/40"
             >
               <div className="flex items-center gap-2 flex-1 min-w-0">
-                <select
-                  aria-label={t.settings.positionLabel}
-                  value={idx}
-                  onChange={(e) =>
-                    handleReorderAddressTypes(idx, Number(e.target.value))
-                  }
-                  className="px-2 py-1.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                >
-                  {addressTypes.map((_, optIdx) => (
-                    <option key={optIdx} value={optIdx}>
-                      {optIdx + 1}º
-                    </option>
-                  ))}
-                </select>
-
                 <input
                   type="text"
                   value={at.name}
@@ -654,7 +639,7 @@ export const SettingsPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center gap-1 self-end sm:self-auto">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   disabled={idx === 0}
