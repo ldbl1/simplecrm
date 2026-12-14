@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: simplecrm
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-simplecrm_secret_2026}
+      POSTGRES_DB: simplecrm
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U simplecrm -d simplecrm"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: simplecrm
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3005}:3005"
+    environment:
+      NODE_ENV: production
+      PORT: 3005
+      DATABASE_URL: postgresql://simplecrm:${DB_PASSWORD:-simplecrm_secret_2026}@db:5432/simplecrm?schema=public
+      STORAGE_DIR: /app/storage
+      JWT_SECRET: ${JWT_SECRET:-cambia_esto_por_una_clave_aleatoria_larga}
+    volumes:
+      - ./storage:/app/storage
+
+volumes:
+  pg_data:

@@ -1,0 +1,60 @@
+import express from 'express';
+import cors from 'cors';
+import path from 'path';
+import fs from 'fs';
+import dotenv from 'dotenv';
+import { ensureStorageDirs, BRANDING_DIR } from './core/paths';
+import { ensureDefaultContactTypes } from './modules/contact-types/contact-types.service';
+import settingsRoutes from './modules/settings/settings.routes';
+import clientsRoutes from './modules/clients/clients.routes';
+import contactTypesRoutes from './modules/contact-types/contact-types.routes';
+
+dotenv.config();
+ensureStorageDirs();
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3005;
+
+app.use(cors());
+app.use(express.json());
+
+// Rutas de API
+app.use('/api/settings', settingsRoutes);
+app.use('/api/clients', clientsRoutes);
+app.use('/api/contact-types', contactTypesRoutes);
+
+// Favicon dinámico
+app.get('/favicon.ico', (_req, res) => {
+  const customFavicon = path.join(BRANDING_DIR, 'favicon.png');
+  if (fs.existsSync(customFavicon)) {
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(customFavicon);
+    return;
+  }
+
+  const defaultSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+    <rect width="32" height="32" rx="8" fill="#3b82f6"/>
+    <text x="16" y="22" font-family="sans-serif" font-size="18" font-weight="bold" fill="#ffffff" text-anchor="middle">S</text>
+  </svg>`;
+  res.setHeader('Content-Type', 'image/svg+xml');
+  res.send(defaultSvg);
+});
+
+// Servir Frontend compilado en producción
+const publicDir = path.resolve(process.cwd(), 'public');
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(publicDir, 'index.html'));
+  });
+}
+
+ensureDefaultContactTypes()
+  .catch((err) => console.error('Error inicializando tipos de contacto:', err))
+  .finally(() => {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`simplecrm corriendo en http://localhost:${PORT}`);
+    });
+  });
