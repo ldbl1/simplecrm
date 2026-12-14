@@ -240,25 +240,40 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// Eliminar cliente
+// Eliminar datos personales del cliente (RGPD) conservando facturas y presupuestos para contabilidad
 router.delete('/:id', async (req, res) => {
   try {
     const id = String(req.params.id);
-    const invoiceCount = await prisma.invoice.count({ where: { clientId: id } });
-
-    if (invoiceCount > 0) {
-      res.status(400).json({
-        code: 'CLIENT_HAS_INVOICES',
-        error: 'No se puede eliminar un cliente con facturas asociadas',
-      });
+    const existing = await prisma.client.findUnique({ where: { id } });
+    if (!existing) {
+      res.status(404).json({ error: 'Cliente no encontrado' });
       return;
     }
 
-    await prisma.client.delete({ where: { id } });
+    await prisma.$transaction([
+      prisma.quote.updateMany({
+        where: { clientId: id },
+        data: {
+          clientId: null,
+          billingAddressId: null,
+          billingAddressSnapshot: 'Datos personales suprimidos (RGPD)',
+        },
+      }),
+      prisma.invoice.updateMany({
+        where: { clientId: id },
+        data: {
+          clientId: null,
+          billingAddressId: null,
+          billingAddressSnapshot: 'Datos personales suprimidos (RGPD)',
+        },
+      }),
+      prisma.client.delete({ where: { id } }),
+    ]);
+
     res.status(204).end();
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: 'Error al eliminar el cliente' });
+    res.status(500).json({ error: 'Error al eliminar los datos del cliente' });
   }
 });
 

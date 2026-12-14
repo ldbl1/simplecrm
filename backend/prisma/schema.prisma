@@ -17,6 +17,38 @@ model AppSettings {
   updatedAt DateTime @updatedAt
 }
 
+model Company {
+  id            String    @id @default(uuid())
+  name          String
+  taxId         String?
+  email         String?
+  phonePrefix   String    @default("+34")
+  phone         String?
+  address       String?
+  postalCode    String?
+  city          String?
+  province      String?
+  country       String    @default("España")
+  legalInfo     String?
+  quoteSeries   String    @default("P-2026")
+  invoiceSeries String    @default("F-2026")
+  hasLogo       Boolean   @default(false)
+  isDefault     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  quotes        Quote[]
+  invoices      Invoice[]
+}
+
+model Product {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  unitPrice Decimal  @default(0) @db.Decimal(12, 2)
+  taxRate   Decimal  @default(21.00) @db.Decimal(5, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model ContactType {
   id        String          @id @default(uuid())
   name      String          @unique
@@ -51,6 +83,7 @@ model Client {
   updatedAt   DateTime        @updatedAt
   contacts    ClientContact[]
   addresses   ClientAddress[]
+  quotes      Quote[]
   invoices    Invoice[]
 }
 
@@ -92,41 +125,102 @@ model ClientAddress {
   @@index([clientId, weight])
 }
 
-enum InvoiceStatus {
+enum QuoteStatus {
   DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+}
+
+model Quote {
+  id                     String      @id @default(uuid())
+  series                 String      @default("P-2026")
+  number                 Int
+  companyId              String
+  company                Company     @relation(fields: [companyId], references: [id])
+  clientId               String?
+  client                 Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  billingAddressId       String?
+  billingAddressSnapshot String
+  issueDate              DateTime    @default(now())
+  validUntil             DateTime
+  status                 QuoteStatus @default(SENT)
+  subtotal               Decimal     @db.Decimal(12, 2)
+  taxAmount              Decimal     @db.Decimal(12, 2)
+  total                  Decimal     @db.Decimal(12, 2)
+  notes                  String?
+  lines                  QuoteLine[]
+  invoice                Invoice?
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+
+  @@unique([companyId, series, number])
+}
+
+model QuoteLine {
+  id          String  @id @default(uuid())
+  quoteId     String
+  quote       Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  position    Int     @default(0)
+  description String
+  quantity    Decimal @db.Decimal(10, 2)
+  unitPrice   Decimal @db.Decimal(12, 2)
+  taxRate     Decimal @default(21.00) @db.Decimal(5, 2)
+  subtotal    Decimal @db.Decimal(12, 2)
+  taxAmount   Decimal @db.Decimal(12, 2)
+  total       Decimal @db.Decimal(12, 2)
+  productId   String?
+}
+
+enum InvoiceStatus {
   ISSUED
   PAID
   CANCELLED
 }
 
 model Invoice {
-  id        String        @id @default(uuid())
-  series    String        @default("2026")
-  number    Int
-  clientId  String
-  client    Client        @relation(fields: [clientId], references: [id])
-  issueDate DateTime      @default(now())
-  dueDate   DateTime?
-  status    InvoiceStatus @default(DRAFT)
-  subtotal  Decimal       @db.Decimal(12, 2)
-  taxAmount Decimal       @db.Decimal(12, 2)
-  total     Decimal       @db.Decimal(12, 2)
-  lines     InvoiceLine[]
-  payments  Payment[]
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  id                     String        @id @default(uuid())
+  series                 String        @default("F-2026")
+  number                 Int
+  companyId              String
+  company                Company       @relation(fields: [companyId], references: [id])
+  clientId               String?
+  client                 Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  billingAddressId       String?
+  billingAddressSnapshot String
+  quoteId                String?       @unique
+  quote                  Quote?        @relation(fields: [quoteId], references: [id])
+  issueDate              DateTime      @default(now())
+  dueDate                DateTime?
+  status                 InvoiceStatus @default(ISSUED)
+  paidAt                 DateTime?
+  accountingEntry        String?
+  cancelledAt            DateTime?
+  cancelReason           String?
+  subtotal               Decimal       @db.Decimal(12, 2)
+  taxAmount              Decimal       @db.Decimal(12, 2)
+  total                  Decimal       @db.Decimal(12, 2)
+  notes                  String?
+  lines                  InvoiceLine[]
+  payments               Payment[]
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
 
-  @@unique([series, number])
+  @@unique([companyId, series, number])
 }
 
 model InvoiceLine {
   id          String  @id @default(uuid())
   invoiceId   String
   invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  position    Int     @default(0)
   description String
   quantity    Decimal @db.Decimal(10, 2)
   unitPrice   Decimal @db.Decimal(12, 2)
   taxRate     Decimal @default(21.00) @db.Decimal(5, 2)
+  subtotal    Decimal @db.Decimal(12, 2)
+  taxAmount   Decimal @db.Decimal(12, 2)
+  total       Decimal @db.Decimal(12, 2)
   productId   String?
 }
 

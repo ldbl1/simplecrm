@@ -10,6 +10,7 @@ import {
 import { useBranding } from '../context/BrandingContext';
 import { PHONE_PREFIXES, formatFullAddress } from '../constants/phonePrefixes';
 import { AddressVerifier } from '../components/AddressVerifier';
+import { getThemedSwal } from '../utils/swal';
 import type { ClientItem } from '../types/crm';
 
 interface ClientEditPageProps {
@@ -149,18 +150,23 @@ export const ClientEditPage: React.FC<ClientEditPageProps> = ({
 
   const handleDeleteClient = async () => {
     if (!clientId) return;
-    if (!window.confirm(t.clients.deleteConfirm)) return;
+    const swal = getThemedSwal();
+    const confirm = await swal.fire({
+      icon: 'warning',
+      title: t.clients.deleteRgpdTitle,
+      text: t.clients.deleteRgpdText,
+      showCancelButton: true,
+      confirmButtonText: t.clients.deleteRgpdConfirmBtn,
+      cancelButtonText: t.clients.cancelBtn,
+      confirmButtonColor: '#dc2626',
+    });
+    if (!confirm.isConfirmed) return;
     setErrorMsg(null);
 
     try {
       const res = await fetch(`/api/clients/${clientId}`, { method: 'DELETE' });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        if (err.code === 'CLIENT_HAS_INVOICES') {
-          setErrorMsg(t.clients.deleteHasInvoices);
-        } else {
-          setErrorMsg(t.clients.deleteError);
-        }
+        setErrorMsg(t.clients.deleteError);
         return;
       }
       onNavigate('/clients');

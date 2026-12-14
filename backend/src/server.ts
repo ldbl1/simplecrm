@@ -6,10 +6,15 @@ import dotenv from 'dotenv';
 import { ensureStorageDirs, BRANDING_DIR } from './core/paths';
 import { ensureDefaultContactTypes } from './modules/contact-types/contact-types.service';
 import { ensureDefaultAddressTypes } from './modules/address-types/address-types.service';
+import { ensureDefaultCompany } from './modules/companies/companies.service';
 import settingsRoutes from './modules/settings/settings.routes';
+import companiesRoutes from './modules/companies/companies.routes';
+import productsRoutes from './modules/products/products.routes';
 import clientsRoutes from './modules/clients/clients.routes';
 import contactTypesRoutes from './modules/contact-types/contact-types.routes';
 import addressTypesRoutes from './modules/address-types/address-types.routes';
+import quotesRoutes from './modules/quotes/quotes.routes';
+import invoicesRoutes from './modules/invoices/invoices.routes';
 
 dotenv.config();
 ensureStorageDirs();
@@ -22,9 +27,13 @@ app.use(express.json());
 
 // Rutas de API
 app.use('/api/settings', settingsRoutes);
+app.use('/api/companies', companiesRoutes);
+app.use('/api/products', productsRoutes);
 app.use('/api/clients', clientsRoutes);
 app.use('/api/contact-types', contactTypesRoutes);
 app.use('/api/address-types', addressTypesRoutes);
+app.use('/api/quotes', quotesRoutes);
+app.use('/api/invoices', invoicesRoutes);
 
 // Favicon dinámico
 app.get('/favicon.ico', (_req, res) => {
@@ -54,7 +63,11 @@ if (fs.existsSync(publicDir)) {
   });
 }
 
-Promise.all([ensureDefaultContactTypes(), ensureDefaultAddressTypes()])
+Promise.all([
+  ensureDefaultContactTypes(),
+  ensureDefaultAddressTypes(),
+  ensureDefaultCompany(),
+])
   .catch((err) => console.error('Error inicializando catálogos:', err))
   .finally(() => {
     app.listen(PORT, '0.0.0.0', () => {

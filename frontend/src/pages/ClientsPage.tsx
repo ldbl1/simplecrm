@@ -21,6 +21,7 @@ import {
   buildMailtoHref,
   formatFullAddress,
 } from '../constants/phonePrefixes';
+import { getThemedSwal } from '../utils/swal';
 import type { ClientItem } from '../types/crm';
 
 interface ClientsPageProps {
@@ -57,18 +58,23 @@ export const ClientsPage: React.FC<ClientsPageProps> = ({ onNavigate }) => {
   }, [search]);
 
   const handleDeleteClient = async (client: ClientItem) => {
-    if (!window.confirm(t.clients.deleteConfirm)) return;
+    const swal = getThemedSwal();
+    const confirm = await swal.fire({
+      icon: 'warning',
+      title: t.clients.deleteRgpdTitle,
+      text: t.clients.deleteRgpdText,
+      showCancelButton: true,
+      confirmButtonText: t.clients.deleteRgpdConfirmBtn,
+      cancelButtonText: t.clients.cancelBtn,
+      confirmButtonColor: '#dc2626',
+    });
+    if (!confirm.isConfirmed) return;
     setBannerError(null);
 
     try {
       const res = await fetch(`/api/clients/${client.id}`, { method: 'DELETE' });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        if (err.code === 'CLIENT_HAS_INVOICES') {
-          setBannerError(t.clients.deleteHasInvoices);
-        } else {
-          setBannerError(t.clients.deleteError);
-        }
+        setBannerError(t.clients.deleteError);
         return;
       }
       setClients((prev) => prev.filter((item) => item.id !== client.id));

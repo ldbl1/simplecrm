@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
   Users,
+  Package,
+  ClipboardList,
   FileText,
   Settings,
   Layers,
@@ -11,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useBranding } from '../context/BrandingContext';
 
-export type TabId = 'clients' | 'invoices' | 'settings';
+export type TabId = 'clients' | 'products' | 'quotes' | 'invoices' | 'settings';
 
 interface LayoutProps {
   activeTab: TabId;
@@ -44,14 +46,15 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
 
   const navItems: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: 'clients', label: t.nav.clients, icon: <Users className="w-5 h-5 shrink-0" /> },
+    { id: 'products', label: t.nav.products, icon: <Package className="w-5 h-5 shrink-0" /> },
+    { id: 'quotes', label: t.nav.quotes, icon: <ClipboardList className="w-5 h-5 shrink-0" /> },
     { id: 'invoices', label: t.nav.invoices, icon: <FileText className="w-5 h-5 shrink-0" /> },
     { id: 'settings', label: t.nav.settings, icon: <Settings className="w-5 h-5 shrink-0" /> },
   ];
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 transition-colors duration-150">
-      {/* Cabecera móvil (< md) */}
-      <header className="md:hidden border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur sticky top-0 z-30 h-14 px-3 flex items-center justify-between">
+      <header className="no-print md:hidden border-b border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 backdrop-blur sticky top-0 z-30 h-14 px-3 flex items-center justify-between">
         <button
           onClick={() => handleSelectNav('clients')}
           className="flex items-center gap-2.5 min-w-0"
@@ -82,21 +85,18 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
         </button>
       </header>
 
-      {/* Fondo oscuro al desplegar menú en móvil */}
       {mobileDrawerOpen && (
         <div
           onClick={() => setMobileDrawerOpen(false)}
-          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs md:hidden"
+          className="no-print fixed inset-0 z-30 bg-black/50 backdrop-blur-xs md:hidden"
         />
       )}
 
-      {/* Menú lateral izquierdo (plegado por defecto en escritorio) */}
       <aside
-        className={`fixed md:sticky top-0 left-0 z-40 h-screen shrink-0 border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col transition-all duration-200 ${
+        className={`no-print fixed md:sticky top-0 left-0 z-40 h-screen shrink-0 border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex flex-col transition-all duration-200 ${
           mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         } ${collapsed ? 'w-64 md:w-[68px]' : 'w-64'}`}
       >
-        {/* Marca / Logo arriba del menú */}
         <div
           className={`h-16 border-b border-zinc-200 dark:border-zinc-800 flex items-center px-3.5 ${
             collapsed ? 'md:justify-center' : 'justify-between'
@@ -136,7 +136,6 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
           </button>
         </div>
 
-        {/* Enlaces verticales de navegación */}
         <nav className="flex-1 p-2.5 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const active = activeTab === item.id;
@@ -160,7 +159,6 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
           })}
         </nav>
 
-        {/* Botón para plegar / desplegar menú en escritorio */}
         <div className="hidden md:block p-2.5 border-t border-zinc-200 dark:border-zinc-800">
           <button
             type="button"
@@ -182,7 +180,6 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
         </div>
       </aside>
 
-      {/* Contenedor principal con ancho configurable */}
       <main className="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 py-6 sm:py-8">
         <div className={fullWidth ? 'w-full' : 'max-w-6xl mx-auto'}>{children}</div>
       </main>
