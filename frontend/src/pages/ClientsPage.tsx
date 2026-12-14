@@ -22,6 +22,10 @@ import {
   formatFullAddress,
 } from '../constants/phonePrefixes';
 import { getThemedSwal } from '../utils/swal';
+import { AuditInfo } from '../components/AuditInfo';
+import { useAuth } from '../context/AuthContext';
+import { downloadCsv } from '../utils/csv';
+import { Download } from 'lucide-react';
 import type { ClientItem } from '../types/crm';
 
 interface ClientsPageProps {
@@ -30,6 +34,7 @@ interface ClientsPageProps {
 
 export const ClientsPage: React.FC<ClientsPageProps> = ({ onNavigate }) => {
   const { t } = useBranding();
+  const { can } = useAuth();
 
   const [clients, setClients] = useState<ClientItem[]>([]);
   const [search, setSearch] = useState('');
@@ -126,6 +131,31 @@ export const ClientsPage: React.FC<ClientsPageProps> = ({ onNavigate }) => {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          {can('clients', 'exportCsv') && (
+            <button
+              type="button"
+              onClick={() =>
+                downloadCsv(
+                  'clientes',
+                  ['Nombre', 'NIF/CIF', 'Email', 'Prefijo', 'Teléfono', 'Notas'],
+                  clients.map((c) => [
+                    c.name,
+                    c.taxId || '',
+                    c.email || '',
+                    c.phonePrefix,
+                    c.phone || '',
+                    c.notes || '',
+                  ])
+                )
+              }
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <Download className="w-4 h-4" />
+              <span>Exportar CSV</span>
+            </button>
+          )}
+          {can('clients', 'edit') && (
         <button
           onClick={() => onNavigate('/clients/new')}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-medium text-white transition-colors w-full sm:w-auto"
@@ -133,6 +163,8 @@ export const ClientsPage: React.FC<ClientsPageProps> = ({ onNavigate }) => {
           <Plus className="w-4 h-4" />
           <span>{t.clients.newClient}</span>
         </button>
+          )}
+        </div>
       </div>
 
       {/* Buscador */}
@@ -353,6 +385,7 @@ export const ClientsPage: React.FC<ClientsPageProps> = ({ onNavigate }) => {
                           >
                             {client.name}
                           </button>
+                          <AuditInfo record={client} compact />
                           {primaryAddr && (
                             <div className="mt-1 flex items-center gap-1.5">
                               {primaryAddr.typeName && (

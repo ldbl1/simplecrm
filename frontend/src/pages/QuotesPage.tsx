@@ -10,6 +10,10 @@ import {
 } from 'lucide-react';
 import { useBranding } from '../context/BrandingContext';
 import { formatDateES, formatMoney } from '../components/DocumentSheet';
+import { AuditInfo } from '../components/AuditInfo';
+import { useAuth } from '../context/AuthContext';
+import { downloadCsv } from '../utils/csv';
+import { Download } from 'lucide-react';
 import type { QuoteItem } from '../types/crm';
 
 interface QuotesPageProps {
@@ -18,6 +22,7 @@ interface QuotesPageProps {
 
 export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
   const { t } = useBranding();
+  const { can } = useAuth();
   const [quotes, setQuotes] = useState<QuoteItem[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -81,6 +86,34 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          {can('quotes', 'exportCsv') && (
+            <button
+              type="button"
+              onClick={() =>
+                downloadCsv(
+                  'presupuestos',
+                  ['Número', 'Empresa', 'Cliente', 'NIF Cliente', 'Fecha', 'Vencimiento', 'Base', 'Impuestos', 'Total'],
+                  quotes.map((q) => [
+                    `${q.series}-${String(q.number).padStart(4, '0')}`,
+                    q.companyNameSnapshot || q.company.name,
+                    q.clientNameSnapshot || q.client?.name || t.clients.rgpdDeletedClient,
+                    q.clientTaxIdSnapshot || '',
+                    formatDateES(q.issueDate),
+                    formatDateES(q.validUntil),
+                    Number(q.subtotal),
+                    Number(q.taxAmount),
+                    Number(q.total),
+                  ])
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <Download className="w-4 h-4" />
+              <span>Exportar CSV</span>
+            </button>
+          )}
+          {can('quotes', 'edit') && (
         <button
           onClick={() => onNavigate('/quotes/new')}
           className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-medium text-white w-full sm:w-auto"
@@ -88,6 +121,8 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
           <Plus className="w-4 h-4" />
           <span>{t.quotes.newQuoteBtn}</span>
         </button>
+          )}
+        </div>
       </div>
 
       <div className="relative w-full sm:max-w-md">
@@ -151,13 +186,12 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
                         {q.company.name}
                       </td>
                       <td className="py-3.5 px-4 font-medium text-zinc-900 dark:text-zinc-100">
-                        {q.client ? (
-                          q.client.name
-                        ) : (
+                        {q.clientNameSnapshot || q.client?.name || (
                           <span className="italic text-zinc-400">
                             {t.clients.rgpdDeletedClient}
                           </span>
                         )}
+                        <AuditInfo record={q} compact />
                       </td>
                       <td className="py-3.5 px-4 text-zinc-600 dark:text-zinc-400">
                         {formatDateES(q.issueDate)}

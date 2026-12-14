@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { BrandingProvider } from './context/BrandingContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout, type TabId } from './components/Layout';
+import { LoginPage } from './pages/LoginPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { ClientEditPage } from './pages/ClientEditPage';
 import { ClientContactsPage } from './pages/ClientContactsPage';
@@ -11,6 +13,7 @@ import { QuoteDetailPage } from './pages/QuoteDetailPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { InvoiceDetailPage } from './pages/InvoiceDetailPage';
 import { DocumentEditorPage } from './pages/DocumentEditorPage';
+import { UsersRolesPage } from './pages/UsersRolesPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 type RouteMatch =
@@ -27,12 +30,14 @@ type RouteMatch =
   | { tab: 'invoices'; view: 'list' }
   | { tab: 'invoices'; view: 'create' }
   | { tab: 'invoices'; view: 'detail'; invoiceId: string }
+  | { tab: 'users' }
   | { tab: 'settings' };
 
 function parsePathname(pathname: string): RouteMatch {
   const clean = pathname.replace(/\/+$/, '') || '/clients';
 
   if (clean === '/settings') return { tab: 'settings' };
+  if (clean === '/users') return { tab: 'users' };
   if (clean === '/products') return { tab: 'products' };
 
   if (clean === '/quotes') return { tab: 'quotes', view: 'list' };
@@ -70,7 +75,8 @@ function parsePathname(pathname: string): RouteMatch {
   return { tab: 'clients', view: 'list' };
 }
 
-function AppContent() {
+function AuthenticatedApp() {
+  const { user, loading } = useAuth();
   const [pathname, setPathname] = useState<string>(
     () => window.location.pathname || '/clients'
   );
@@ -88,6 +94,18 @@ function AppContent() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 text-sm text-zinc-500">
+        Cargando...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage />;
+  }
+
   const navigate = (to: string) => {
     if (to === window.location.pathname) return;
     window.history.pushState(null, '', to);
@@ -100,6 +118,7 @@ function AppContent() {
     else if (tab === 'products') navigate('/products');
     else if (tab === 'quotes') navigate('/quotes');
     else if (tab === 'invoices') navigate('/invoices');
+    else if (tab === 'users') navigate('/users');
     else if (tab === 'settings') navigate('/settings');
   };
 
@@ -152,6 +171,8 @@ function AppContent() {
         <InvoiceDetailPage invoiceId={route.invoiceId} onNavigate={navigate} />
       )}
 
+      {route.tab === 'users' && <UsersRolesPage />}
+
       {route.tab === 'settings' && <SettingsPage />}
     </Layout>
   );
@@ -160,7 +181,9 @@ function AppContent() {
 export function App() {
   return (
     <BrandingProvider>
-      <AppContent />
+      <AuthProvider>
+        <AuthenticatedApp />
+      </AuthProvider>
     </BrandingProvider>
   );
 }

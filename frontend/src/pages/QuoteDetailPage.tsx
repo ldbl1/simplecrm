@@ -10,6 +10,9 @@ import {
 } from 'lucide-react';
 import { useBranding } from '../context/BrandingContext';
 import { DocumentSheet } from '../components/DocumentSheet';
+import { AuditInfo } from '../components/AuditInfo';
+import { useAuth } from '../context/AuthContext';
+import { Trash2 } from 'lucide-react';
 import { getThemedSwal } from '../utils/swal';
 import type { QuoteItem } from '../types/crm';
 
@@ -23,6 +26,7 @@ export const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({
   onNavigate,
 }) => {
   const { fullWidth, t } = useBranding();
+  const { can } = useAuth();
   const [quote, setQuote] = useState<QuoteItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [converting, setConverting] = useState(false);
@@ -126,7 +130,22 @@ export const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({
     );
   }
 
-  const canConvertToInvoice = !quote.invoice && !quote.isExpired;
+  const canConvertToInvoice = !quote.invoice && !quote.isExpired && can('invoices', 'edit');
+  const handleDeletePermanent = async () => {
+    const swal = getThemedSwal();
+    const resConfirm = await swal.fire({
+      icon: 'warning',
+      title: '¿Eliminar presupuesto definitivamente?',
+      text: 'Esta acción eliminará el presupuesto de forma permanente.',
+      showCancelButton: true,
+      confirmButtonText: 'Eliminar definitivamente',
+      cancelButtonText: t.clients.cancelBtn,
+      confirmButtonColor: '#dc2626',
+    });
+    if (!resConfirm.isConfirmed) return;
+    const delRes = await fetch(`/api/quotes/${quote.id}`, { method: 'DELETE' });
+    if (delRes.ok) onNavigate('/quotes');
+  };
   const isLinkedInvoiceCancelled = quote.invoice?.status === 'CANCELLED';
 
   return (
@@ -162,7 +181,7 @@ export const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({
             </button>
           )}
 
-          {!quote.invoice && (
+          {!quote.invoice && can('quotes', 'edit') && (
             <button
               type="button"
               onClick={() => onNavigate(`/quotes/${quote.id}/edit`)}
@@ -173,6 +192,16 @@ export const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({
             </button>
           )}
 
+          {can('quotes', 'delete') && (
+            <button
+              type="button"
+              onClick={handleDeletePermanent}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-sm font-medium text-white"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Eliminar</span>
+            </button>
+          )}
           {canConvertToInvoice && (
             <button
               type="button"
@@ -247,7 +276,21 @@ export const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({
           )
         }
         company={quote.company}
+        companySnapshot={{
+          name: quote.companyNameSnapshot,
+          taxId: quote.companyTaxIdSnapshot,
+          email: quote.companyEmailSnapshot,
+          phone: quote.companyPhoneSnapshot,
+          address: quote.companyAddressSnapshot,
+          legalInfo: quote.companyLegalInfoSnapshot,
+        }}
         client={quote.client}
+        clientSnapshot={{
+          name: quote.clientNameSnapshot,
+          taxId: quote.clientTaxIdSnapshot,
+          email: quote.clientEmailSnapshot,
+          phone: quote.clientPhoneSnapshot,
+        }}
         billingAddressSnapshot={quote.billingAddressSnapshot}
         lines={quote.lines}
         subtotal={quote.subtotal}
@@ -255,6 +298,7 @@ export const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({
         total={quote.total}
         notes={quote.notes}
       />
+      <AuditInfo record={quote} />
     </div>
   );
 };

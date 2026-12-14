@@ -9,10 +9,15 @@ import {
 } from 'lucide-react';
 import { useBranding } from '../context/BrandingContext';
 import { getThemedSwal } from '../utils/swal';
+import { AuditInfo } from '../components/AuditInfo';
+import { useAuth } from '../context/AuthContext';
+import { downloadCsv } from '../utils/csv';
+import { Download } from 'lucide-react';
 import type { ProductItem } from '../types/crm';
 
 export const ProductsPage: React.FC = () => {
   const { t } = useBranding();
+  const { can } = useAuth();
 
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [search, setSearch] = useState('');
@@ -203,7 +208,8 @@ export const ProductsPage: React.FC = () => {
       </form>
 
       {/* Buscador */}
-      <div className="relative w-full sm:max-w-md">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full sm:max-w-md">
         <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
@@ -212,6 +218,23 @@ export const ProductsPage: React.FC = () => {
           placeholder={t.products.searchPlaceholder}
           className="w-full pl-10 pr-4 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-sm"
         />
+      </div>
+        {can('products', 'exportCsv') && (
+          <button
+            type="button"
+            onClick={() =>
+              downloadCsv(
+                'productos',
+                ['Producto', 'Precio unitario', 'Impuesto %'],
+                filteredProducts.map((p) => [p.name, Number(p.unitPrice), Number(p.taxRate)])
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          >
+            <Download className="w-4 h-4" />
+            <span>Exportar CSV</span>
+          </button>
+        )}
       </div>
 
       {/* Tabla editable de productos */}
@@ -257,6 +280,7 @@ export const ProductsPage: React.FC = () => {
                         }
                         className="w-full px-3 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-sm"
                       />
+                      <AuditInfo record={prod} compact />
                     </td>
                     <td className="py-2.5 px-4">
                       <div className="flex items-center gap-1.5">

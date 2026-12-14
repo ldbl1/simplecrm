@@ -70,8 +70,11 @@ router.post('/', async (req, res) => {
       return;
     }
 
+    const actorEmail = req.user?.email || null;
     const created = await prisma.addressType.create({
       data: {
+        createdByEmail: actorEmail,
+        updatedByEmail: actorEmail,
         name,
         weight: 1001,
         isProtected: false,
@@ -117,7 +120,7 @@ router.put('/:id', async (req, res) => {
 
     const updated = await prisma.addressType.update({
       where: { id },
-      data: { name },
+      data: { name, updatedByEmail: req.user?.email || null },
       include: { _count: { select: { addresses: true } } },
     });
 

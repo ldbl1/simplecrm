@@ -71,8 +71,11 @@ router.post('/', async (req, res) => {
       return;
     }
 
+    const actorEmail = req.user?.email || null;
     const created = await prisma.contactType.create({
       data: {
+        createdByEmail: actorEmail,
+        updatedByEmail: actorEmail,
         name,
         weight: 1001,
         isDefault: false,
@@ -117,7 +120,7 @@ router.put('/:id', async (req, res) => {
 
     const updated = await prisma.contactType.update({
       where: { id },
-      data: { name },
+      data: { name, updatedByEmail: req.user?.email || null },
       include: { _count: { select: { contacts: true } } },
     });
 

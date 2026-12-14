@@ -46,8 +46,9 @@ router.post('/', async (req, res) => {
       return;
     }
 
+    const actorEmail = req.user?.email || null;
     const created = await prisma.product.create({
-      data: { name, unitPrice, taxRate },
+      data: { name, unitPrice, taxRate, createdByEmail: actorEmail, updatedByEmail: actorEmail },
     });
 
     res.status(201).json(created);
@@ -92,7 +93,7 @@ router.put('/:id', async (req, res) => {
 
     const updated = await prisma.product.update({
       where: { id },
-      data: { name, unitPrice, taxRate },
+      data: { name, unitPrice, taxRate, updatedByEmail: req.user?.email || null },
     });
 
     res.json(updated);

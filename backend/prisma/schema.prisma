@@ -7,120 +7,162 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Role {
+  id               String   @id @default(uuid())
+  name             String   @unique
+  description      String?
+  isSystemAdmin    Boolean  @default(false)
+  isSystemOperator Boolean  @default(false)
+  permissions      Json
+  createdByEmail   String?
+  updatedByEmail   String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  users            User[]
+}
+
+model User {
+  id             String   @id @default(uuid())
+  email          String   @unique
+  passwordHash   String
+  active         Boolean  @default(true)
+  roleId         String
+  role           Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  createdByEmail String?
+  updatedByEmail String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
 model AppSettings {
-  id        Int      @id @default(1)
-  appName   String   @default("simplecrm")
-  theme     String   @default("dark")
-  language  String   @default("es")
-  fullWidth Boolean  @default(false)
-  hasLogo   Boolean  @default(false)
-  updatedAt DateTime @updatedAt
+  id             Int      @id @default(1)
+  appName        String   @default("simplecrm")
+  theme          String   @default("dark")
+  language       String   @default("es")
+  fullWidth      Boolean  @default(false)
+  hasLogo        Boolean  @default(false)
+  updatedByEmail String?
+  updatedAt      DateTime @updatedAt
 }
 
 model Company {
-  id            String    @id @default(uuid())
-  name          String
-  taxId         String?
-  email         String?
-  phonePrefix   String    @default("+34")
-  phone         String?
-  address       String?
-  postalCode    String?
-  city          String?
-  province      String?
-  country       String    @default("España")
-  legalInfo     String?
-  quoteSeries   String    @default("P-2026")
-  invoiceSeries String    @default("F-2026")
-  hasLogo       Boolean   @default(false)
-  isDefault     Boolean   @default(false)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  quotes        Quote[]
-  invoices      Invoice[]
+  id             String    @id @default(uuid())
+  name           String
+  taxId          String?
+  email          String?
+  phonePrefix    String    @default("+34")
+  phone          String?
+  address        String?
+  postalCode     String?
+  city           String?
+  province       String?
+  country        String    @default("España")
+  legalInfo      String?
+  quoteSeries    String    @default("P-2026")
+  invoiceSeries  String    @default("F-2026")
+  hasLogo        Boolean   @default(false)
+  isDefault      Boolean   @default(false)
+  createdByEmail String?
+  updatedByEmail String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  quotes         Quote[]
+  invoices       Invoice[]
 }
 
 model Product {
-  id        String   @id @default(uuid())
-  name      String   @unique
-  unitPrice Decimal  @default(0) @db.Decimal(12, 2)
-  taxRate   Decimal  @default(21.00) @db.Decimal(5, 2)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(uuid())
+  name           String   @unique
+  unitPrice      Decimal  @default(0) @db.Decimal(12, 2)
+  taxRate        Decimal  @default(21.00) @db.Decimal(5, 2)
+  createdByEmail String?
+  updatedByEmail String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 
 model ContactType {
-  id        String          @id @default(uuid())
-  name      String          @unique
-  weight    Int             @default(0)
-  isDefault Boolean         @default(false)
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  contacts  ClientContact[]
+  id             String          @id @default(uuid())
+  name           String          @unique
+  weight         Int             @default(0)
+  isDefault      Boolean         @default(false)
+  createdByEmail String?
+  updatedByEmail String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  contacts       ClientContact[]
 }
 
 model AddressType {
-  id          String          @id @default(uuid())
-  name        String          @unique
-  weight      Int             @default(0)
-  isProtected Boolean         @default(false)
-  isDefault   Boolean         @default(false)
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  addresses   ClientAddress[]
+  id             String          @id @default(uuid())
+  name           String          @unique
+  weight         Int             @default(0)
+  isProtected    Boolean         @default(false)
+  isDefault      Boolean         @default(false)
+  createdByEmail String?
+  updatedByEmail String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  addresses      ClientAddress[]
 }
 
 model Client {
-  id          String          @id @default(uuid())
-  name        String
-  taxId       String?
-  email       String?
-  phonePrefix String          @default("+34")
-  phone       String?
-  address     String?
-  notes       String?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  contacts    ClientContact[]
-  addresses   ClientAddress[]
-  quotes      Quote[]
-  invoices    Invoice[]
+  id             String          @id @default(uuid())
+  name           String
+  taxId          String?
+  email          String?
+  phonePrefix    String          @default("+34")
+  phone          String?
+  address        String?
+  notes          String?
+  createdByEmail String?
+  updatedByEmail String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  contacts       ClientContact[]
+  addresses      ClientAddress[]
+  quotes         Quote[]
+  invoices       Invoice[]
 }
 
 model ClientContact {
-  id            String      @id @default(uuid())
-  clientId      String
-  client        Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  contactTypeId String
-  contactType   ContactType @relation(fields: [contactTypeId], references: [id], onDelete: Restrict)
-  name          String
-  email         String?
-  phonePrefix   String      @default("+34")
-  phone         String?
-  weight        Int         @default(0)
-  notes         String?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  id             String      @id @default(uuid())
+  clientId       String
+  client         Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  contactTypeId  String
+  contactType    ContactType @relation(fields: [contactTypeId], references: [id], onDelete: Restrict)
+  name           String
+  email          String?
+  phonePrefix    String      @default("+34")
+  phone          String?
+  weight         Int         @default(0)
+  notes          String?
+  createdByEmail String?
+  updatedByEmail String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   @@index([clientId, weight])
 }
 
 model ClientAddress {
-  id            String      @id @default(uuid())
-  clientId      String
-  client        Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  addressTypeId String
-  addressType   AddressType @relation(fields: [addressTypeId], references: [id], onDelete: Restrict)
-  label         String?
-  street        String
-  postalCode    String?
-  city          String?
-  province      String?
-  country       String      @default("España")
-  weight        Int         @default(0)
-  notes         String?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  id             String      @id @default(uuid())
+  clientId       String
+  client         Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  addressTypeId  String
+  addressType    AddressType @relation(fields: [addressTypeId], references: [id], onDelete: Restrict)
+  label          String?
+  street         String
+  postalCode     String?
+  city           String?
+  province       String?
+  country        String      @default("España")
+  weight         Int         @default(0)
+  notes          String?
+  createdByEmail String?
+  updatedByEmail String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   @@index([clientId, weight])
 }
@@ -133,26 +175,38 @@ enum QuoteStatus {
 }
 
 model Quote {
-  id                     String      @id @default(uuid())
-  series                 String      @default("P-2026")
-  number                 Int
-  companyId              String
-  company                Company     @relation(fields: [companyId], references: [id])
-  clientId               String?
-  client                 Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  billingAddressId       String?
-  billingAddressSnapshot String
-  issueDate              DateTime    @default(now())
-  validUntil             DateTime
-  status                 QuoteStatus @default(SENT)
-  subtotal               Decimal     @db.Decimal(12, 2)
-  taxAmount              Decimal     @db.Decimal(12, 2)
-  total                  Decimal     @db.Decimal(12, 2)
-  notes                  String?
-  lines                  QuoteLine[]
-  invoice                Invoice?
-  createdAt              DateTime    @default(now())
-  updatedAt              DateTime    @updatedAt
+  id                       String      @id @default(uuid())
+  series                   String      @default("P-2026")
+  number                   Int
+  companyId                String
+  company                  Company     @relation(fields: [companyId], references: [id])
+  companyNameSnapshot      String      @default("")
+  companyTaxIdSnapshot     String?
+  companyEmailSnapshot     String?
+  companyPhoneSnapshot     String?
+  companyAddressSnapshot   String?
+  companyLegalInfoSnapshot String?
+  clientId                 String?
+  client                   Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientNameSnapshot       String      @default("")
+  clientTaxIdSnapshot      String?
+  clientEmailSnapshot      String?
+  clientPhoneSnapshot      String?
+  billingAddressId         String?
+  billingAddressSnapshot   String
+  issueDate                DateTime    @default(now())
+  validUntil               DateTime
+  status                   QuoteStatus @default(SENT)
+  subtotal                 Decimal     @db.Decimal(12, 2)
+  taxAmount                Decimal     @db.Decimal(12, 2)
+  total                    Decimal     @db.Decimal(12, 2)
+  notes                    String?
+  lines                    QuoteLine[]
+  invoice                  Invoice?
+  createdByEmail           String?
+  updatedByEmail           String?
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
 
   @@unique([companyId, series, number])
 }
@@ -179,32 +233,44 @@ enum InvoiceStatus {
 }
 
 model Invoice {
-  id                     String        @id @default(uuid())
-  series                 String        @default("F-2026")
-  number                 Int
-  companyId              String
-  company                Company       @relation(fields: [companyId], references: [id])
-  clientId               String?
-  client                 Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  billingAddressId       String?
-  billingAddressSnapshot String
-  quoteId                String?       @unique
-  quote                  Quote?        @relation(fields: [quoteId], references: [id])
-  issueDate              DateTime      @default(now())
-  dueDate                DateTime?
-  status                 InvoiceStatus @default(ISSUED)
-  paidAt                 DateTime?
-  accountingEntry        String?
-  cancelledAt            DateTime?
-  cancelReason           String?
-  subtotal               Decimal       @db.Decimal(12, 2)
-  taxAmount              Decimal       @db.Decimal(12, 2)
-  total                  Decimal       @db.Decimal(12, 2)
-  notes                  String?
-  lines                  InvoiceLine[]
-  payments               Payment[]
-  createdAt              DateTime      @default(now())
-  updatedAt              DateTime      @updatedAt
+  id                       String        @id @default(uuid())
+  series                   String        @default("F-2026")
+  number                   Int
+  companyId                String
+  company                  Company       @relation(fields: [companyId], references: [id])
+  companyNameSnapshot      String        @default("")
+  companyTaxIdSnapshot     String?
+  companyEmailSnapshot     String?
+  companyPhoneSnapshot     String?
+  companyAddressSnapshot   String?
+  companyLegalInfoSnapshot String?
+  clientId                 String?
+  client                   Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientNameSnapshot       String        @default("")
+  clientTaxIdSnapshot      String?
+  clientEmailSnapshot      String?
+  clientPhoneSnapshot      String?
+  billingAddressId         String?
+  billingAddressSnapshot   String
+  quoteId                  String?       @unique
+  quote                    Quote?        @relation(fields: [quoteId], references: [id])
+  issueDate                DateTime      @default(now())
+  dueDate                  DateTime?
+  status                   InvoiceStatus @default(ISSUED)
+  paidAt                   DateTime?
+  accountingEntry          String?
+  cancelledAt              DateTime?
+  cancelReason             String?
+  subtotal                 Decimal       @db.Decimal(12, 2)
+  taxAmount                Decimal       @db.Decimal(12, 2)
+  total                    Decimal       @db.Decimal(12, 2)
+  notes                    String?
+  lines                    InvoiceLine[]
+  payments                 Payment[]
+  createdByEmail           String?
+  updatedByEmail           String?
+  createdAt                DateTime      @default(now())
+  updatedAt                DateTime      @updatedAt
 
   @@unique([companyId, series, number])
 }

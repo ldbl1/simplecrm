@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { prisma } from '../../core/prisma';
+import { requirePermission } from '../../core/auth';
 import {
   computeDocumentLines,
+  formatAddressSnapshot,
   rememberProductsFromLines,
   resolveClientBillingAddress,
 } from '../../core/billing';
@@ -25,21 +27,67 @@ function isQuoteExpired(validUntil: Date): boolean {
   return new Date() > endOfValidDay;
 }
 
+function buildCompanySnapshot(company: {
+  name: string;
+  taxId: string | null;
+  email: string | null;
+  phonePrefix: string;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  province: string | null;
+  country: string;
+  legalInfo: string | null;
+}) {
+  const phone = company.phone?.trim()
+    ? `${company.phonePrefix || '+34'} ${company.phone.trim()}`
+    : null;
+  const fullAddress = formatAddressSnapshot({
+    street: company.address || '',
+    postalCode: company.postalCode,
+    city: company.city,
+    province: company.province,
+    country: company.country,
+  });
+
+  return {
+    companyNameSnapshot: company.name,
+    companyTaxIdSnapshot: company.taxId,
+    companyEmailSnapshot: company.email,
+    companyPhoneSnapshot: phone,
+    companyAddressSnapshot: fullAddress || null,
+    companyLegalInfoSnapshot: company.legalInfo,
+  };
+}
+
+function buildClientSnapshot(client: {
+  name: string;
+  taxId: string | null;
+  email: string | null;
+  phonePrefix: string;
+  phone: string | null;
+}) {
+  const phone = client.phone?.trim()
+    ? `${client.phonePrefix || '+34'} ${client.phone.trim()}`
+    : null;
+
+  return {
+    clientNameSnapshot: client.name,
+    clientTaxIdSnapshot: client.taxId,
+    clientEmailSnapshot: client.email,
+    clientPhoneSnapshot: phone,
+  };
+}
+
 const quoteInclude = {
   company: true,
-  client: {
-    include: {
-      contacts: {
-        include: { contactType: true },
-        orderBy: [{ weight: 'asc' as const }, { createdAt: 'asc' as const }],
-      },
-    },
-  },
+  client: true,
   lines: { orderBy: { position: 'asc' as const } },
   invoice: { select: { id: true, series: true, number: true, status: true } },
 };
 
-router.get('/', async (req, res) => {
+router.get('/', requirePermission('quotes', 'view'), async (req, res) => {
   try {
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
@@ -48,6 +96,8 @@ router.get('/', async (req, res) => {
         ? {
             OR: [
               { series: { contains: search, mode: 'insensitive' } },
+              { clientNameSnapshot: { contains: search, mode: 'insensitive' } },
+              { companyNameSnapshot: { contains: search, mode: 'insensitive' } },
               { client: { name: { contains: search, mode: 'insensitive' } } },
               { company: { name: { contains: search, mode: 'insensitive' } } },
             ],
@@ -70,7 +120,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', requirePermission('quotes', 'view'), async (req, res) => {
   try {
     const id = String(req.params.id);
     const quote = await prisma.quote.findUnique({
@@ -94,7 +144,7 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-router.post('/', async (req, res) => {
+router.post('/', requirePermission('quotes', 'edit'), async (req, res) => {
   try {
     const companyId =
       typeof req.body.companyId === 'string' ? req.body.companyId.trim() : '';
@@ -106,9 +156,17 @@ router.post('/', async (req, res) => {
       return;
     }
 
-    const company = await prisma.company.findUnique({ where: { id: companyId } });
+    const [company, client] = await Promise.all([
+      prisma.company.findUnique({ where: { id: companyId } }),
+      prisma.client.findUnique({ where: { id: clientId } }),
+    ]);
+
     if (!company) {
       res.status(400).json({ error: 'Empresa emisora no válida' });
+      return;
+    }
+    if (!client) {
+      res.status(400).json({ error: 'Cliente no válido' });
       return;
     }
 
@@ -142,13 +200,16 @@ router.post('/', async (req, res) => {
       orderBy: { number: 'desc' },
     });
     const nextNumber = (lastQuote?.number ?? 0) + 1;
+    const actorEmail = req.user?.email || null;
 
     const created = await prisma.quote.create({
       data: {
         series,
         number: nextNumber,
         companyId,
+        ...buildCompanySnapshot(company),
         clientId,
+        ...buildClientSnapshot(client),
         billingAddressId: addressId,
         billingAddressSnapshot: snapshot,
         issueDate,
@@ -161,6 +222,8 @@ router.post('/', async (req, res) => {
           typeof req.body.notes === 'string' && req.body.notes.trim()
             ? req.body.notes.trim()
             : null,
+        createdByEmail: actorEmail,
+        updatedByEmail: actorEmail,
         lines: {
           create: computed.lines,
         },
@@ -179,7 +242,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', requirePermission('quotes', 'edit'), async (req, res) => {
   try {
     const id = String(req.params.id);
     const existing = await prisma.quote.findUnique({
@@ -207,6 +270,7 @@ router.put('/:id', async (req, res) => {
       typeof req.body.clientId === 'string' && req.body.clientId.trim()
         ? req.body.clientId.trim()
         : existing.clientId;
+
     if (!clientId) {
       res.status(400).json({ error: 'Debes seleccionar un cliente activo para guardar el presupuesto' });
       return;
@@ -226,13 +290,28 @@ router.put('/:id', async (req, res) => {
     const computed = computeDocumentLines(req.body.lines);
     await rememberProductsFromLines(computed.lines);
 
+    // Si cambió de cliente o de empresa, actualizamos su snapshot; si es el mismo cliente, conservamos el original
+    let clientSnapshotUpdate = {};
+    if (clientId !== existing.clientId || !existing.clientNameSnapshot) {
+      const cli = await prisma.client.findUnique({ where: { id: clientId } });
+      if (cli) clientSnapshotUpdate = buildClientSnapshot(cli);
+    }
+
+    let companySnapshotUpdate = {};
+    if (companyId !== existing.companyId || !existing.companyNameSnapshot) {
+      const comp = await prisma.company.findUnique({ where: { id: companyId } });
+      if (comp) companySnapshotUpdate = buildCompanySnapshot(comp);
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       await tx.quoteLine.deleteMany({ where: { quoteId: id } });
       return tx.quote.update({
         where: { id },
         data: {
           companyId,
+          ...companySnapshotUpdate,
           clientId,
+          ...clientSnapshotUpdate,
           billingAddressId: addressId,
           billingAddressSnapshot: snapshot,
           issueDate,
@@ -246,6 +325,7 @@ router.put('/:id', async (req, res) => {
                 ? req.body.notes.trim()
                 : null
               : existing.notes,
+          updatedByEmail: req.user?.email || null,
           lines: {
             create: computed.lines,
           },
@@ -266,8 +346,8 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// Duplicar un presupuesto existente para editarlo desde cero
-router.post('/:id/duplicate', async (req, res) => {
+// Duplicar presupuesto conservando sus snapshots
+router.post('/:id/duplicate', requirePermission('quotes', 'edit'), async (req, res) => {
   try {
     const id = String(req.params.id);
     const source = await prisma.quote.findUnique({
@@ -293,13 +373,24 @@ router.post('/:id/duplicate', async (req, res) => {
     const now = new Date();
     const validUntil = new Date();
     validUntil.setDate(now.getDate() + 15);
+    const actorEmail = req.user?.email || null;
 
     const duplicated = await prisma.quote.create({
       data: {
         series,
         number: nextNumber,
         companyId: source.companyId,
+        companyNameSnapshot: source.companyNameSnapshot || source.company.name,
+        companyTaxIdSnapshot: source.companyTaxIdSnapshot,
+        companyEmailSnapshot: source.companyEmailSnapshot,
+        companyPhoneSnapshot: source.companyPhoneSnapshot,
+        companyAddressSnapshot: source.companyAddressSnapshot,
+        companyLegalInfoSnapshot: source.companyLegalInfoSnapshot,
         clientId: source.clientId,
+        clientNameSnapshot: source.clientNameSnapshot,
+        clientTaxIdSnapshot: source.clientTaxIdSnapshot,
+        clientEmailSnapshot: source.clientEmailSnapshot,
+        clientPhoneSnapshot: source.clientPhoneSnapshot,
         billingAddressId: source.billingAddressId,
         billingAddressSnapshot: source.billingAddressSnapshot,
         issueDate: now,
@@ -309,6 +400,8 @@ router.post('/:id/duplicate', async (req, res) => {
         taxAmount: source.taxAmount,
         total: source.total,
         notes: source.notes,
+        createdByEmail: actorEmail,
+        updatedByEmail: actorEmail,
         lines: {
           create: source.lines.map((l) => ({
             position: l.position,
@@ -337,13 +430,15 @@ router.post('/:id/duplicate', async (req, res) => {
   }
 });
 
-router.post('/:id/convert', async (req, res) => {
+// Convertir presupuesto vigente en factura heredando los datos exactos del presupuesto sin modificar
+router.post('/:id/convert', requirePermission('invoices', 'edit'), async (req, res) => {
   try {
     const id = String(req.params.id);
     const quote = await prisma.quote.findUnique({
       where: { id },
       include: {
         company: true,
+        client: true,
         lines: { orderBy: { position: 'asc' } },
         invoice: true,
       },
@@ -371,6 +466,10 @@ router.post('/:id/convert', async (req, res) => {
       return;
     }
 
+    const actorEmail = req.user?.email || null;
+    const fallbackClientSnap = quote.client ? buildClientSnapshot(quote.client) : null;
+    const fallbackCompanySnap = buildCompanySnapshot(quote.company);
+
     const invoice = await prisma.$transaction(async (tx) => {
       const series = quote.company.invoiceSeries || 'F-2026';
       const lastInvoice = await tx.invoice.findFirst({
@@ -384,7 +483,30 @@ router.post('/:id/convert', async (req, res) => {
           series,
           number: nextNumber,
           companyId: quote.companyId,
+          companyNameSnapshot:
+            quote.companyNameSnapshot || fallbackCompanySnap.companyNameSnapshot,
+          companyTaxIdSnapshot:
+            quote.companyTaxIdSnapshot ?? fallbackCompanySnap.companyTaxIdSnapshot,
+          companyEmailSnapshot:
+            quote.companyEmailSnapshot ?? fallbackCompanySnap.companyEmailSnapshot,
+          companyPhoneSnapshot:
+            quote.companyPhoneSnapshot ?? fallbackCompanySnap.companyPhoneSnapshot,
+          companyAddressSnapshot:
+            quote.companyAddressSnapshot ?? fallbackCompanySnap.companyAddressSnapshot,
+          companyLegalInfoSnapshot:
+            quote.companyLegalInfoSnapshot ??
+            fallbackCompanySnap.companyLegalInfoSnapshot,
           clientId: quote.clientId,
+          clientNameSnapshot:
+            quote.clientNameSnapshot ||
+            fallbackClientSnap?.clientNameSnapshot ||
+            'Cliente eliminado (RGPD)',
+          clientTaxIdSnapshot:
+            quote.clientTaxIdSnapshot ?? fallbackClientSnap?.clientTaxIdSnapshot ?? null,
+          clientEmailSnapshot:
+            quote.clientEmailSnapshot ?? fallbackClientSnap?.clientEmailSnapshot ?? null,
+          clientPhoneSnapshot:
+            quote.clientPhoneSnapshot ?? fallbackClientSnap?.clientPhoneSnapshot ?? null,
           billingAddressId: quote.billingAddressId,
           billingAddressSnapshot: quote.billingAddressSnapshot,
           quoteId: quote.id,
@@ -394,6 +516,8 @@ router.post('/:id/convert', async (req, res) => {
           taxAmount: quote.taxAmount,
           total: quote.total,
           notes: quote.notes,
+          createdByEmail: actorEmail,
+          updatedByEmail: actorEmail,
           lines: {
             create: quote.lines.map((l) => ({
               position: l.position,
@@ -418,7 +542,7 @@ router.post('/:id/convert', async (req, res) => {
 
       await tx.quote.update({
         where: { id: quote.id },
-        data: { status: 'ACCEPTED' },
+        data: { status: 'ACCEPTED', updatedByEmail: actorEmail },
       });
 
       return createdInvoice;
@@ -434,7 +558,8 @@ router.post('/:id/convert', async (req, res) => {
   }
 });
 
-router.delete('/:id', async (req, res) => {
+// Eliminar presupuesto definitivamente (los administradores pueden borrar incluso si tenía factura desvinculada)
+router.delete('/:id', requirePermission('quotes', 'delete'), async (req, res) => {
   try {
     const id = String(req.params.id);
     const existing = await prisma.quote.findUnique({
@@ -447,14 +572,23 @@ router.delete('/:id', async (req, res) => {
       return;
     }
 
-    if (existing.invoice) {
+    if (existing.invoice && !req.user?.isAdmin) {
       res.status(400).json({
         error: 'No se puede eliminar un presupuesto que ya ha generado una factura',
       });
       return;
     }
 
-    await prisma.quote.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      if (existing.invoice) {
+        await tx.invoice.update({
+          where: { id: existing.invoice.id },
+          data: { quoteId: null },
+        });
+      }
+      await tx.quote.delete({ where: { id } });
+    });
+
     res.status(204).end();
   } catch (error) {
     console.error(error);

@@ -4,9 +4,18 @@ import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
 import { ensureStorageDirs, BRANDING_DIR } from './core/paths';
+import {
+  ensureDefaultRoles,
+  requireAuth,
+  requirePermission,
+  sanitizeAuditResponse,
+} from './core/auth';
 import { ensureDefaultContactTypes } from './modules/contact-types/contact-types.service';
 import { ensureDefaultAddressTypes } from './modules/address-types/address-types.service';
 import { ensureDefaultCompany } from './modules/companies/companies.service';
+import authRoutes from './modules/auth/auth.routes';
+import usersRoutes from './modules/users/users.routes';
+import rolesRoutes from './modules/roles/roles.routes';
 import settingsRoutes from './modules/settings/settings.routes';
 import companiesRoutes from './modules/companies/companies.routes';
 import productsRoutes from './modules/products/products.routes';
@@ -25,15 +34,11 @@ const PORT = Number(process.env.PORT) || 3005;
 app.use(cors());
 app.use(express.json());
 
-// Rutas de API
-app.use('/api/settings', settingsRoutes);
-app.use('/api/companies', companiesRoutes);
-app.use('/api/products', productsRoutes);
-app.use('/api/clients', clientsRoutes);
-app.use('/api/contact-types', contactTypesRoutes);
-app.use('/api/address-types', addressTypesRoutes);
-app.use('/api/quotes', quotesRoutes);
-app.use('/api/invoices', invoicesRoutes);
+// Endpoints públicos necesarios para pantalla de login y branding
+app.use('/api/auth', authRoutes);
+app.get('/api/settings', settingsRoutes);
+app.get('/api/settings/logo', settingsRoutes);
+app.get('/api/companies/:id/logo', companiesRoutes);
 
 // Favicon dinámico
 app.get('/favicon.ico', (_req, res) => {
@@ -53,6 +58,21 @@ app.get('/favicon.ico', (_req, res) => {
   res.send(defaultSvg);
 });
 
+// Middleware global de autenticación y ocultación de auditoría para no-administradores
+app.use('/api', requireAuth, sanitizeAuditResponse);
+
+// Rutas protegidas por permisos de rol
+app.use('/api/users', usersRoutes);
+app.use('/api/roles', rolesRoutes);
+app.use('/api/settings', requirePermission('settings', 'edit'), settingsRoutes);
+app.use('/api/companies', companiesRoutes);
+app.use('/api/products', productsRoutes);
+app.use('/api/clients', clientsRoutes);
+app.use('/api/contact-types', contactTypesRoutes);
+app.use('/api/address-types', addressTypesRoutes);
+app.use('/api/quotes', quotesRoutes);
+app.use('/api/invoices', invoicesRoutes);
+
 // Servir Frontend compilado en producción
 const publicDir = path.resolve(process.cwd(), 'public');
 if (fs.existsSync(publicDir)) {
@@ -64,6 +84,7 @@ if (fs.existsSync(publicDir)) {
 }
 
 Promise.all([
+  ensureDefaultRoles(),
   ensureDefaultContactTypes(),
   ensureDefaultAddressTypes(),
   ensureDefaultCompany(),

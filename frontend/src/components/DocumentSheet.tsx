@@ -14,7 +14,21 @@ interface DocumentSheetProps {
   accountingEntry?: string | null;
   statusBadge?: React.ReactNode;
   company: CompanyItem;
+  companySnapshot?: {
+    name?: string;
+    taxId?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    legalInfo?: string | null;
+  };
   client: ClientItem | null;
+  clientSnapshot?: {
+    name?: string;
+    taxId?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  };
   billingAddressSnapshot: string;
   lines: DocumentLineItem[];
   subtotal: number | string;
@@ -71,7 +85,9 @@ export const DocumentSheet: React.FC<DocumentSheetProps> = ({
   accountingEntry,
   statusBadge,
   company,
+  companySnapshot,
   client,
+  clientSnapshot,
   billingAddressSnapshot,
   lines,
   subtotal,
@@ -80,16 +96,43 @@ export const DocumentSheet: React.FC<DocumentSheetProps> = ({
 }) => {
   const { t } = useBranding();
 
-  const companyFullAddress = formatFullAddress({
-    street: company.address || '',
-    postalCode: company.postalCode,
-    city: company.city,
-    province: company.province,
-    country: company.country,
-  });
+  const displayCompanyName = companySnapshot?.name || company.name;
+  const displayCompanyTaxId =
+    companySnapshot?.taxId !== undefined ? companySnapshot.taxId : company.taxId;
+  const displayCompanyEmail =
+    companySnapshot?.email !== undefined ? companySnapshot.email : company.email;
+  const displayCompanyPhone =
+    companySnapshot?.phone !== undefined
+      ? companySnapshot.phone
+      : formatPhoneDisplay(company.phonePrefix, company.phone);
+  const displayCompanyAddress =
+    companySnapshot?.address !== undefined
+      ? companySnapshot.address
+      : formatFullAddress({
+          street: company.address || '',
+          postalCode: company.postalCode,
+          city: company.city,
+          province: company.province,
+          country: company.country,
+        });
+  const displayCompanyLegal =
+    companySnapshot?.legalInfo !== undefined
+      ? companySnapshot.legalInfo
+      : company.legalInfo;
 
-  const companyPhone = formatPhoneDisplay(company.phonePrefix, company.phone);
-  const clientPhone = client ? formatPhoneDisplay(client.phonePrefix, client.phone) : null;
+  // Priorizar siempre la instantánea con la que se creó el presupuesto/factura
+  const displayClientName = clientSnapshot?.name || client?.name || '';
+  const displayClientTaxId =
+    clientSnapshot?.taxId !== undefined ? clientSnapshot.taxId : client?.taxId;
+  const displayClientEmail =
+    clientSnapshot?.email !== undefined ? clientSnapshot.email : client?.email;
+  const displayClientPhone =
+    clientSnapshot?.phone !== undefined
+      ? clientSnapshot.phone
+      : client
+        ? formatPhoneDisplay(client.phonePrefix, client.phone)
+        : null;
+
   const taxGroups = groupTaxesByRate(lines);
   const formattedNumber = `${series}-${String(number).padStart(4, '0')}`;
 
@@ -102,7 +145,7 @@ export const DocumentSheet: React.FC<DocumentSheetProps> = ({
             {company.logoUrl ? (
               <img
                 src={company.logoUrl}
-                alt={company.name}
+                alt={displayCompanyName}
                 className="h-10 w-auto max-w-[160px] object-contain"
               />
             ) : (
@@ -112,20 +155,20 @@ export const DocumentSheet: React.FC<DocumentSheetProps> = ({
             )}
             <div>
               <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100 leading-tight">
-                {company.name}
+                {displayCompanyName}
               </h2>
-              {company.taxId && (
+              {displayCompanyTaxId && (
                 <p className="text-xs font-mono text-zinc-600 dark:text-zinc-400">
-                  NIF/CIF: {company.taxId}
+                  NIF/CIF: {displayCompanyTaxId}
                 </p>
               )}
             </div>
           </div>
 
           <div className="text-xs text-zinc-600 dark:text-zinc-400 leading-snug pt-0.5">
-            {companyFullAddress && <p>{companyFullAddress}</p>}
-            {(company.email || companyPhone) && (
-              <p>{[company.email, companyPhone].filter(Boolean).join(' · ')}</p>
+            {displayCompanyAddress && <p>{displayCompanyAddress}</p>}
+            {(displayCompanyEmail || displayCompanyPhone) && (
+              <p>{[displayCompanyEmail, displayCompanyPhone].filter(Boolean).join(' · ')}</p>
             )}
           </div>
         </div>
@@ -169,25 +212,25 @@ export const DocumentSheet: React.FC<DocumentSheetProps> = ({
         </div>
       </div>
 
-      {/* Datos completos de la ficha del cliente */}
+      {/* Datos inmutables del cliente con los que se creó el presupuesto/factura */}
       <div className="space-y-0.5 text-xs sm:text-sm">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           {t.quotes.recipientSection}
         </p>
-        {client ? (
+        {displayClientName ? (
           <>
             <p className="font-semibold text-base text-zinc-900 dark:text-zinc-100">
-              {client.name}
+              {displayClientName}
             </p>
-            {client.taxId && (
+            {displayClientTaxId && (
               <p className="text-xs font-mono text-zinc-600 dark:text-zinc-400">
-                NIF/CIF: {client.taxId}
+                NIF/CIF: {displayClientTaxId}
               </p>
             )}
             <p className="text-zinc-700 dark:text-zinc-300">{billingAddressSnapshot}</p>
-            {(clientPhone || client.email) && (
+            {(displayClientPhone || displayClientEmail) && (
               <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                {[clientPhone ? `Tel: ${clientPhone}` : null, client.email]
+                {[displayClientPhone ? `Tel: ${displayClientPhone}` : null, displayClientEmail]
                   .filter(Boolean)
                   .join(' · ')}
               </p>
@@ -279,7 +322,7 @@ export const DocumentSheet: React.FC<DocumentSheetProps> = ({
       </div>
 
       {/* Notas e Información Legal */}
-      {(notes || company.legalInfo) && (
+      {(notes || displayCompanyLegal) && (
         <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-2.5 text-xs text-zinc-600 dark:text-zinc-400">
           {notes && (
             <div>
@@ -292,9 +335,9 @@ export const DocumentSheet: React.FC<DocumentSheetProps> = ({
             </div>
           )}
 
-          {company.legalInfo && (
+          {displayCompanyLegal && (
             <p className="whitespace-pre-line leading-relaxed text-[11px] text-zinc-500 dark:text-zinc-400">
-              {company.legalInfo}
+              {displayCompanyLegal}
             </p>
           )}
         </div>

@@ -1,4 +1,71 @@
-export interface CompanyItem {
+export type ResourceKey =
+  | 'clients'
+  | 'contacts'
+  | 'addresses'
+  | 'products'
+  | 'quotes'
+  | 'invoices'
+  | 'companies'
+  | 'settings'
+  | 'users';
+
+export type ActionKey = 'view' | 'edit' | 'delete' | 'exportCsv';
+
+export type ResourcePermission = Record<ActionKey, boolean>;
+export type PermissionsMap = Record<ResourceKey, ResourcePermission>;
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  isAdmin: boolean;
+  role: {
+    id: string;
+    name: string;
+    isSystemAdmin: boolean;
+    isSystemOperator: boolean;
+  };
+  permissions: PermissionsMap;
+}
+
+export interface RoleItem {
+  id: string;
+  name: string;
+  description: string | null;
+  isSystemAdmin: boolean;
+  isSystemOperator: boolean;
+  permissions: PermissionsMap;
+  createdByEmail?: string | null;
+  updatedByEmail?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  _count?: { users: number };
+}
+
+export interface UserItem {
+  id: string;
+  email: string;
+  active: boolean;
+  roleId: string;
+  role: {
+    id: string;
+    name: string;
+    isSystemAdmin: boolean;
+    isSystemOperator: boolean;
+  };
+  createdByEmail?: string | null;
+  updatedByEmail?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AuditFields {
+  createdByEmail?: string | null;
+  updatedByEmail?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CompanyItem extends AuditFields {
   id: string;
   name: string;
   taxId: string | null;
@@ -19,14 +86,14 @@ export interface CompanyItem {
   _count?: { quotes: number; invoices: number };
 }
 
-export interface ProductItem {
+export interface ProductItem extends AuditFields {
   id: string;
   name: string;
   unitPrice: number | string;
   taxRate: number | string;
 }
 
-export interface ContactTypeItem {
+export interface ContactTypeItem extends AuditFields {
   id: string;
   name: string;
   weight: number;
@@ -34,7 +101,7 @@ export interface ContactTypeItem {
   _count?: { contacts: number };
 }
 
-export interface AddressTypeItem {
+export interface AddressTypeItem extends AuditFields {
   id: string;
   name: string;
   weight: number;
@@ -43,7 +110,7 @@ export interface AddressTypeItem {
   _count?: { addresses: number };
 }
 
-export interface ClientContactItem {
+export interface ClientContactItem extends AuditFields {
   id: string;
   clientId: string;
   contactTypeId: string;
@@ -56,7 +123,7 @@ export interface ClientContactItem {
   notes: string | null;
 }
 
-export interface ClientAddressItem {
+export interface ClientAddressItem extends AuditFields {
   id: string;
   clientId: string;
   addressTypeId: string;
@@ -71,7 +138,7 @@ export interface ClientAddressItem {
   notes: string | null;
 }
 
-export interface ClientItem {
+export interface ClientItem extends AuditFields {
   id: string;
   name: string;
   taxId: string | null;
@@ -101,14 +168,24 @@ export interface DocumentLineItem {
   total: number | string;
 }
 
-export interface QuoteItem {
+export interface QuoteItem extends AuditFields {
   id: string;
   series: string;
   number: number;
   companyId: string;
   company: CompanyItem;
+  companyNameSnapshot: string;
+  companyTaxIdSnapshot: string | null;
+  companyEmailSnapshot: string | null;
+  companyPhoneSnapshot: string | null;
+  companyAddressSnapshot: string | null;
+  companyLegalInfoSnapshot: string | null;
   clientId: string | null;
   client: ClientItem | null;
+  clientNameSnapshot: string;
+  clientTaxIdSnapshot: string | null;
+  clientEmailSnapshot: string | null;
+  clientPhoneSnapshot: string | null;
   billingAddressId: string | null;
   billingAddressSnapshot: string;
   issueDate: string;
@@ -128,14 +205,24 @@ export interface QuoteItem {
   } | null;
 }
 
-export interface InvoiceItem {
+export interface InvoiceItem extends AuditFields {
   id: string;
   series: string;
   number: number;
   companyId: string;
   company: CompanyItem;
+  companyNameSnapshot: string;
+  companyTaxIdSnapshot: string | null;
+  companyEmailSnapshot: string | null;
+  companyPhoneSnapshot: string | null;
+  companyAddressSnapshot: string | null;
+  companyLegalInfoSnapshot: string | null;
   clientId: string | null;
   client: ClientItem | null;
+  clientNameSnapshot: string;
+  clientTaxIdSnapshot: string | null;
+  clientEmailSnapshot: string | null;
+  clientPhoneSnapshot: string | null;
   billingAddressId: string | null;
   billingAddressSnapshot: string;
   quoteId: string | null;

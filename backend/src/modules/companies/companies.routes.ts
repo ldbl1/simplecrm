@@ -90,8 +90,11 @@ router.post('/', upload.single('logo'), async (req, res) => {
       await prisma.company.updateMany({ data: { isDefault: false } });
     }
 
+    const actorEmail = req.user?.email || null;
     const created = await prisma.company.create({
       data: {
+        createdByEmail: actorEmail,
+        updatedByEmail: actorEmail,
         name,
         taxId: cleanOptional(req.body.taxId),
         email: cleanOptional(req.body.email),
@@ -184,6 +187,7 @@ router.put('/:id', upload.single('logo'), async (req, res) => {
     const updated = await prisma.company.update({
       where: { id },
       data: {
+        updatedByEmail: req.user?.email || null,
         name,
         taxId: req.body.taxId !== undefined ? cleanOptional(req.body.taxId) : existing.taxId,
         email: req.body.email !== undefined ? cleanOptional(req.body.email) : existing.email,

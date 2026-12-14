@@ -160,8 +160,11 @@ router.post('/', async (req, res) => {
     const initialStreet = cleanOptional(req.body.street) || cleanOptional(req.body.address);
     const billingAddressType = initialStreet ? await getDefaultBillingAddressType() : null;
 
+    const actorEmail = req.user?.email || null;
     const client = await prisma.client.create({
       data: {
+        createdByEmail: actorEmail,
+        updatedByEmail: actorEmail,
         name,
         taxId: cleanOptional(req.body.taxId),
         email,
@@ -170,6 +173,8 @@ router.post('/', async (req, res) => {
         notes: cleanOptional(req.body.notes),
         contacts: {
           create: {
+            createdByEmail: actorEmail,
+            updatedByEmail: actorEmail,
             contactTypeId: defaultContactType.id,
             name,
             email,
@@ -182,6 +187,8 @@ router.post('/', async (req, res) => {
           ? {
               addresses: {
                 create: {
+                  createdByEmail: actorEmail,
+                  updatedByEmail: actorEmail,
                   addressTypeId: billingAddressType.id,
                   street: initialStreet,
                   postalCode: cleanOptional(req.body.postalCode),
@@ -223,6 +230,7 @@ router.put('/:id', async (req, res) => {
     const updated = await prisma.client.update({
       where: { id },
       data: {
+        updatedByEmail: req.user?.email || null,
         name,
         taxId: cleanOptional(req.body.taxId),
         email: cleanOptional(req.body.email),
@@ -255,6 +263,10 @@ router.delete('/:id', async (req, res) => {
         where: { clientId: id },
         data: {
           clientId: null,
+          clientNameSnapshot: 'Cliente eliminado (RGPD)',
+          clientTaxIdSnapshot: null,
+          clientEmailSnapshot: null,
+          clientPhoneSnapshot: null,
           billingAddressId: null,
           billingAddressSnapshot: 'Datos personales suprimidos (RGPD)',
         },
@@ -263,6 +275,10 @@ router.delete('/:id', async (req, res) => {
         where: { clientId: id },
         data: {
           clientId: null,
+          clientNameSnapshot: 'Cliente eliminado (RGPD)',
+          clientTaxIdSnapshot: null,
+          clientEmailSnapshot: null,
+          clientPhoneSnapshot: null,
           billingAddressId: null,
           billingAddressSnapshot: 'Datos personales suprimidos (RGPD)',
         },
@@ -340,8 +356,11 @@ router.post('/:id/contacts', async (req, res) => {
       return;
     }
 
+    const actorEmail = req.user?.email || null;
     const created = await prisma.clientContact.create({
       data: {
+        createdByEmail: actorEmail,
+        updatedByEmail: actorEmail,
         clientId,
         contactTypeId: contactType.id,
         name,
@@ -393,6 +412,7 @@ router.put('/:id/contacts/:contactId', async (req, res) => {
     const updated = await prisma.clientContact.update({
       where: { id: contactId },
       data: {
+        updatedByEmail: req.user?.email || null,
         name,
         contactTypeId,
         email: req.body.email !== undefined ? cleanOptional(req.body.email) : existing.email,
@@ -498,8 +518,11 @@ router.post('/:id/addresses', async (req, res) => {
       return;
     }
 
+    const actorEmail = req.user?.email || null;
     const created = await prisma.clientAddress.create({
       data: {
+        createdByEmail: actorEmail,
+        updatedByEmail: actorEmail,
         clientId,
         addressTypeId: addressType.id,
         label: cleanOptional(req.body.label),
@@ -553,6 +576,7 @@ router.put('/:id/addresses/:addressId', async (req, res) => {
     const updated = await prisma.clientAddress.update({
       where: { id: addressId },
       data: {
+        updatedByEmail: req.user?.email || null,
         addressTypeId,
         label: req.body.label !== undefined ? cleanOptional(req.body.label) : existing.label,
         street,

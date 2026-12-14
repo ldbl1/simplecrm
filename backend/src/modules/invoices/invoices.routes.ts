@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { prisma } from '../../core/prisma';
+import { requirePermission } from '../../core/auth';
 import {
   computeDocumentLines,
+  formatAddressSnapshot,
   rememberProductsFromLines,
   resolveClientBillingAddress,
 } from '../../core/billing';
@@ -19,6 +21,59 @@ function formatCompanyWithLogo<T extends { id: string; hasLogo: boolean; updated
   };
 }
 
+function buildCompanySnapshot(company: {
+  name: string;
+  taxId: string | null;
+  email: string | null;
+  phonePrefix: string;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+  city: string | null;
+  province: string | null;
+  country: string;
+  legalInfo: string | null;
+}) {
+  const phone = company.phone?.trim()
+    ? `${company.phonePrefix || '+34'} ${company.phone.trim()}`
+    : null;
+  const fullAddress = formatAddressSnapshot({
+    street: company.address || '',
+    postalCode: company.postalCode,
+    city: company.city,
+    province: company.province,
+    country: company.country,
+  });
+
+  return {
+    companyNameSnapshot: company.name,
+    companyTaxIdSnapshot: company.taxId,
+    companyEmailSnapshot: company.email,
+    companyPhoneSnapshot: phone,
+    companyAddressSnapshot: fullAddress || null,
+    companyLegalInfoSnapshot: company.legalInfo,
+  };
+}
+
+function buildClientSnapshot(client: {
+  name: string;
+  taxId: string | null;
+  email: string | null;
+  phonePrefix: string;
+  phone: string | null;
+}) {
+  const phone = client.phone?.trim()
+    ? `${client.phonePrefix || '+34'} ${client.phone.trim()}`
+    : null;
+
+  return {
+    clientNameSnapshot: client.name,
+    clientTaxIdSnapshot: client.taxId,
+    clientEmailSnapshot: client.email,
+    clientPhoneSnapshot: phone,
+  };
+}
+
 const invoiceInclude = {
   company: true,
   client: {
@@ -33,8 +88,7 @@ const invoiceInclude = {
   quote: { select: { id: true, series: true, number: true } },
 };
 
-// Listar facturas (permite buscar también por código de asiento contable)
-router.get('/', async (req, res) => {
+router.get('/', requirePermission('invoices', 'view'), async (req, res) => {
   try {
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
@@ -44,6 +98,8 @@ router.get('/', async (req, res) => {
             OR: [
               { series: { contains: search, mode: 'insensitive' } },
               { accountingEntry: { contains: search, mode: 'insensitive' } },
+              { clientNameSnapshot: { contains: search, mode: 'insensitive' } },
+              { companyNameSnapshot: { contains: search, mode: 'insensitive' } },
               { client: { name: { contains: search, mode: 'insensitive' } } },
               { company: { name: { contains: search, mode: 'insensitive' } } },
             ],
@@ -65,8 +121,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Obtener detalle de factura
-router.get('/:id', async (req, res) => {
+router.get('/:id', requirePermission('invoices', 'view'), async (req, res) => {
   try {
     const id = String(req.params.id);
     const invoice = await prisma.invoice.findUnique({
@@ -89,8 +144,7 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// Emitir factura directa
-router.post('/', async (req, res) => {
+router.post('/', requirePermission('invoices', 'edit'), async (req, res) => {
   try {
     const companyId =
       typeof req.body.companyId === 'string' ? req.body.companyId.trim() : '';
@@ -102,9 +156,17 @@ router.post('/', async (req, res) => {
       return;
     }
 
-    const company = await prisma.company.findUnique({ where: { id: companyId } });
+    const [company, client] = await Promise.all([
+      prisma.company.findUnique({ where: { id: companyId } }),
+      prisma.client.findUnique({ where: { id: clientId } }),
+    ]);
+
     if (!company) {
       res.status(400).json({ error: 'Empresa emisora no válida' });
+      return;
+    }
+    if (!client) {
+      res.status(400).json({ error: 'Cliente no válido' });
       return;
     }
 
@@ -125,13 +187,16 @@ router.post('/', async (req, res) => {
       orderBy: { number: 'desc' },
     });
     const nextNumber = (lastInvoice?.number ?? 0) + 1;
+    const actorEmail = req.user?.email || null;
 
     const created = await prisma.invoice.create({
       data: {
         series,
         number: nextNumber,
         companyId,
+        ...buildCompanySnapshot(company),
         clientId,
+        ...buildClientSnapshot(client),
         billingAddressId: addressId,
         billingAddressSnapshot: snapshot,
         issueDate: req.body.issueDate ? new Date(req.body.issueDate) : new Date(),
@@ -144,6 +209,8 @@ router.post('/', async (req, res) => {
           typeof req.body.notes === 'string' && req.body.notes.trim()
             ? req.body.notes.trim()
             : null,
+        createdByEmail: actorEmail,
+        updatedByEmail: actorEmail,
         lines: {
           create: computed.lines,
         },
@@ -161,8 +228,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-// Registrar o actualizar cobro de factura (fecha de cobro + código de asiento contable bancario)
-router.post('/:id/pay', async (req, res) => {
+router.post('/:id/pay', requirePermission('invoices', 'edit'), async (req, res) => {
   try {
     const id = String(req.params.id);
     const existing = await prisma.invoice.findUnique({ where: { id } });
@@ -213,6 +279,7 @@ router.post('/:id/pay', async (req, res) => {
           status: 'PAID',
           paidAt,
           accountingEntry,
+          updatedByEmail: req.user?.email || null,
         },
         include: invoiceInclude,
       });
@@ -228,8 +295,7 @@ router.post('/:id/pay', async (req, res) => {
   }
 });
 
-// Anular factura
-router.post('/:id/cancel', async (req, res) => {
+router.post('/:id/cancel', requirePermission('invoices', 'edit'), async (req, res) => {
   try {
     const id = String(req.params.id);
     const existing = await prisma.invoice.findUnique({ where: { id } });
@@ -255,6 +321,7 @@ router.post('/:id/cancel', async (req, res) => {
         status: 'CANCELLED',
         cancelledAt: new Date(),
         cancelReason,
+        updatedByEmail: req.user?.email || null,
       },
       include: invoiceInclude,
     });
@@ -269,8 +336,7 @@ router.post('/:id/cancel', async (req, res) => {
   }
 });
 
-// Duplicar factura anulada como nuevo presupuesto editable
-router.post('/:id/duplicate-quote', async (req, res) => {
+router.post('/:id/duplicate-quote', requirePermission('quotes', 'edit'), async (req, res) => {
   try {
     const id = String(req.params.id);
     const invoice = await prisma.invoice.findUnique({
@@ -303,13 +369,24 @@ router.post('/:id/duplicate-quote', async (req, res) => {
     const now = new Date();
     const validUntil = new Date();
     validUntil.setDate(now.getDate() + 15);
+    const actorEmail = req.user?.email || null;
 
     const newQuote = await prisma.quote.create({
       data: {
         series,
         number: nextNumber,
         companyId: invoice.companyId,
+        companyNameSnapshot: invoice.companyNameSnapshot || invoice.company.name,
+        companyTaxIdSnapshot: invoice.companyTaxIdSnapshot,
+        companyEmailSnapshot: invoice.companyEmailSnapshot,
+        companyPhoneSnapshot: invoice.companyPhoneSnapshot,
+        companyAddressSnapshot: invoice.companyAddressSnapshot,
+        companyLegalInfoSnapshot: invoice.companyLegalInfoSnapshot,
         clientId: invoice.clientId,
+        clientNameSnapshot: invoice.clientNameSnapshot,
+        clientTaxIdSnapshot: invoice.clientTaxIdSnapshot,
+        clientEmailSnapshot: invoice.clientEmailSnapshot,
+        clientPhoneSnapshot: invoice.clientPhoneSnapshot,
         billingAddressId: invoice.billingAddressId,
         billingAddressSnapshot: invoice.billingAddressSnapshot,
         issueDate: now,
@@ -319,6 +396,8 @@ router.post('/:id/duplicate-quote', async (req, res) => {
         taxAmount: invoice.taxAmount,
         total: invoice.total,
         notes: invoice.notes,
+        createdByEmail: actorEmail,
+        updatedByEmail: actorEmail,
         lines: {
           create: invoice.lines.map((l) => ({
             position: l.position,
@@ -339,6 +418,24 @@ router.post('/:id/duplicate-quote', async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Error al duplicar como presupuesto' });
+  }
+});
+
+// Eliminación definitiva de factura (solo Administrador o roles con permiso invoices.delete)
+router.delete('/:id', requirePermission('invoices', 'delete'), async (req, res) => {
+  try {
+    const id = String(req.params.id);
+    const existing = await prisma.invoice.findUnique({ where: { id } });
+    if (!existing) {
+      res.status(404).json({ error: 'Factura no encontrada' });
+      return;
+    }
+
+    await prisma.invoice.delete({ where: { id } });
+    res.status(204).end();
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Error al eliminar la factura' });
   }
 });
 

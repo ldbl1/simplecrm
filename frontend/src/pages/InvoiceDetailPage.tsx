@@ -15,6 +15,9 @@ import {
 } from 'lucide-react';
 import { useBranding } from '../context/BrandingContext';
 import { DocumentSheet, formatDateES, formatMoney } from '../components/DocumentSheet';
+import { AuditInfo } from '../components/AuditInfo';
+import { useAuth } from '../context/AuthContext';
+import { Trash2 } from 'lucide-react';
 import { getThemedSwal } from '../utils/swal';
 import type { InvoiceItem } from '../types/crm';
 
@@ -43,6 +46,7 @@ export const InvoiceDetailPage: React.FC<InvoiceDetailPageProps> = ({
   onNavigate,
 }) => {
   const { fullWidth, t } = useBranding();
+  const { can } = useAuth();
   const [invoice, setInvoice] = useState<InvoiceItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
@@ -368,6 +372,21 @@ export const InvoiceDetailPage: React.FC<InvoiceDetailPageProps> = ({
   }
 
   const isCancelled = invoice.status === 'CANCELLED';
+  const handleDeleteInvoicePermanent = async () => {
+    const swal = getThemedSwal();
+    const resConfirm = await swal.fire({
+      icon: 'warning',
+      title: '¿Eliminar factura definitivamente?',
+      text: 'Esta acción eliminará la factura de la base de datos de forma irreversible.',
+      showCancelButton: true,
+      confirmButtonText: 'Eliminar definitivamente',
+      cancelButtonText: t.clients.cancelBtn,
+      confirmButtonColor: '#dc2626',
+    });
+    if (!resConfirm.isConfirmed) return;
+    const delRes = await fetch(`/api/invoices/${invoice.id}`, { method: 'DELETE' });
+    if (delRes.ok) onNavigate('/invoices');
+  };
   const isPaid = invoice.status === 'PAID';
 
   return (
@@ -430,6 +449,16 @@ export const InvoiceDetailPage: React.FC<InvoiceDetailPageProps> = ({
             </button>
           )}
 
+          {can('invoices', 'delete') && (
+            <button
+              type="button"
+              onClick={handleDeleteInvoicePermanent}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-red-300 dark:border-red-800 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Eliminar definitiva</span>
+            </button>
+          )}
           {isCancelled ? (
             <button
               type="button"
@@ -560,7 +589,21 @@ export const InvoiceDetailPage: React.FC<InvoiceDetailPageProps> = ({
           )
         }
         company={invoice.company}
+        companySnapshot={{
+          name: invoice.companyNameSnapshot,
+          taxId: invoice.companyTaxIdSnapshot,
+          email: invoice.companyEmailSnapshot,
+          phone: invoice.companyPhoneSnapshot,
+          address: invoice.companyAddressSnapshot,
+          legalInfo: invoice.companyLegalInfoSnapshot,
+        }}
         client={invoice.client}
+        clientSnapshot={{
+          name: invoice.clientNameSnapshot,
+          taxId: invoice.clientTaxIdSnapshot,
+          email: invoice.clientEmailSnapshot,
+          phone: invoice.clientPhoneSnapshot,
+        }}
         billingAddressSnapshot={invoice.billingAddressSnapshot}
         lines={invoice.lines}
         subtotal={invoice.subtotal}
@@ -568,6 +611,7 @@ export const InvoiceDetailPage: React.FC<InvoiceDetailPageProps> = ({
         total={invoice.total}
         notes={invoice.notes}
       />
+      <AuditInfo record={invoice} />
     </div>
   );
 };

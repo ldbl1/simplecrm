@@ -10,6 +10,10 @@ import {
 } from 'lucide-react';
 import { useBranding } from '../context/BrandingContext';
 import { formatDateES, formatMoney } from '../components/DocumentSheet';
+import { AuditInfo } from '../components/AuditInfo';
+import { useAuth } from '../context/AuthContext';
+import { downloadCsv } from '../utils/csv';
+import { Download } from 'lucide-react';
 import type { InvoiceItem } from '../types/crm';
 
 interface InvoicesPageProps {
@@ -18,6 +22,7 @@ interface InvoicesPageProps {
 
 export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigate }) => {
   const { t } = useBranding();
+  const { can } = useAuth();
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -50,6 +55,36 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigate }) => {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          {can('invoices', 'exportCsv') && (
+            <button
+              type="button"
+              onClick={() =>
+                downloadCsv(
+                  'facturas',
+                  ['Factura', 'Empresa', 'Cliente', 'NIF Cliente', 'Fecha', 'Estado', 'Fecha cobro', 'Asiento contable', 'Base', 'Impuestos', 'Total'],
+                  invoices.map((inv) => [
+                    `${inv.series}-${String(inv.number).padStart(4, '0')}`,
+                    inv.companyNameSnapshot || inv.company.name,
+                    inv.clientNameSnapshot || inv.client?.name || t.clients.rgpdDeletedClient,
+                    inv.clientTaxIdSnapshot || '',
+                    formatDateES(inv.issueDate),
+                    inv.status,
+                    inv.paidAt ? formatDateES(inv.paidAt) : '',
+                    inv.accountingEntry || '',
+                    Number(inv.subtotal),
+                    Number(inv.taxAmount),
+                    Number(inv.total),
+                  ])
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-zinc-300 dark:border-zinc-700 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <Download className="w-4 h-4" />
+              <span>Exportar CSV</span>
+            </button>
+          )}
+          {can('invoices', 'edit') && (
         <button
           onClick={() => onNavigate('/invoices/new')}
           className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-medium text-white w-full sm:w-auto"
@@ -57,6 +92,8 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigate }) => {
           <Plus className="w-4 h-4" />
           <span>{t.invoices.newInvoiceBtn}</span>
         </button>
+          )}
+        </div>
       </div>
 
       <div className="relative w-full sm:max-w-md">
