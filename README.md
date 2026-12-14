@@ -34,7 +34,7 @@ CRM modular *self-hosted* para la gestión integral de clientes, contactos, dire
 
 1. **Clona el repositorio:**
    ```bash
-   git clone <URL_DE_TU_REPOSITORIO>
+   git clone https://github.com/ldbl1/simplecrm
    cd simplecrm
    ```
 
